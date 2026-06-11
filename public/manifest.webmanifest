@@ -1,0 +1,20 @@
+{
+  "id": "/app",
+  "name": "Maneapp — Cronograma Capilar",
+  "short_name": "Maneapp",
+  "description": "Seu cronograma capilar masculino personalizado.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8F5EF",
+  "theme_color": "#8B1A1A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

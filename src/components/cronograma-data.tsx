@@ -1,0 +1,75 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, AlertTriangle, Sparkles } from "lucide-react";
+import { getMeuCronograma } from "@/lib/cronograma.functions";
+import { Button } from "@/components/ui/button";
+
+// Tipos do JSON gerado pela IA e salvo em schedules.conteudo.
+export type Tarefa = { etapa?: string; detalhe?: string };
+export type DiaSemana = { dia?: string; tarefas?: Tarefa[] };
+export type Produto = {
+  tipo?: string;
+  premium?: string;
+  intermediario?: string;
+  como_usar?: string;
+  link_afiliado?: string;
+};
+export type Conteudo = {
+  nome_cliente?: string;
+  perfil_capilar?: string;
+  diagnostico?: string;
+  objetivo_principal?: string;
+  cronograma_semanal?: DiaSemana[];
+  produtos_recomendados?: Produto[];
+  dicas_extras?: string[];
+  aviso_queda?: string;
+  expectativa?: string;
+};
+
+// Busca a análise mais recente + cronograma. Compartilhado entre as abas
+// (react-query deduplica pela mesma queryKey, então as duas telas reaproveitam o cache).
+export function useMeuCronograma() {
+  return useQuery({
+    queryKey: ["meu-cronograma"],
+    queryFn: () => getMeuCronograma(),
+  });
+}
+
+export function CronogramaLoading() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <Loader2 className="h-7 w-7 animate-spin text-primary" />
+    </div>
+  );
+}
+
+export function CronogramaError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <AlertTriangle className="h-9 w-9 text-primary" />
+      <p className="mt-3 text-sm text-muted-foreground">
+        Não conseguimos carregar seus dados.
+      </p>
+      <Button onClick={onRetry} className="mt-4">
+        Tentar novamente
+      </Button>
+    </div>
+  );
+}
+
+// Estado vazio: usuário ainda não tem cronograma pronto.
+export function CronogramaEmpty({ titulo }: { titulo: string }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <Sparkles className="h-9 w-9 text-gold" />
+      <h1 className="mt-4 font-serif text-2xl text-foreground">{titulo}</h1>
+      <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted-foreground">
+        Seu cronograma ainda não está pronto. Faça seu diagnóstico para liberar
+        seu plano personalizado.
+      </p>
+      <Button asChild className="mt-5">
+        <Link to="/quiz">Fazer meu diagnóstico</Link>
+      </Button>
+    </div>
+  );
+}
