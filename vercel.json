@@ -1,8 +1,0 @@
-{
-  "buildCommand": "npm run build",
-  "outputDirectory": ".vercel/output",
-  "framework": "other",
-  "env": {
-    "NITRO_PRESET": "vercel"
-  }
-}
