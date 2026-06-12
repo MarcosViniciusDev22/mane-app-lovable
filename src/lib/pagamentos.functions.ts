@@ -62,6 +62,9 @@ export const criarPagamento = createServerFn({ method: "POST" })
       console.error("[criar-pagamento] MP_ACCESS_TOKEN não configurado");
       throw new Error("Pagamento indisponível no momento. Tente novamente em instantes.");
     }
+    // DEBUG: log temporário para verificar qual token está sendo usado
+    const tokenPrefix = accessToken.substring(0, 20);
+    console.log(`[criar-pagamento] Token sendo usado: ${tokenPrefix}...`);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -171,15 +174,24 @@ export const criarPagamento = createServerFn({ method: "POST" })
       sandbox_init_point?: string;
     };
 
+    // DEBUG: log temporário da resposta da MP
+    console.log(
+      `[criar-pagamento] Resposta da MP - init_point: ${mpData.init_point?.substring(0, 50)}...`,
+    );
+    console.log(
+      `[criar-pagamento] Resposta da MP - sandbox_init_point: ${mpData.sandbox_init_point?.substring(0, 50) || "undefined"}...`,
+    );
+
     // Salva o ID da preferência para conciliação posterior pelo webhook.
     await supabaseAdmin
       .from("payments")
       .update({ mp_payment_id: mpData.id })
       .eq("id", payment.id);
 
-    // Credenciais de TESTE do Mercado Pago — usar sandbox_init_point para evitar
-    // o erro "uma das partes é de teste" ao pagar com cartões de teste.
-    const checkoutUrl = mpData.sandbox_init_point ?? mpData.init_point;
+    const checkoutUrl = mpData.init_point;
+    console.log(
+      `[criar-pagamento] URL final sendo retornada: ${checkoutUrl.substring(0, 50)}...`,
+    );
 
     return {
       payment_id: payment.id,
