@@ -13,7 +13,9 @@ import { Route as UploadFotosRouteImport } from './routes/upload-fotos'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ProcessamentoRouteImport } from './routes/processamento'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
+import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as CronogramaRouteImport } from './routes/cronograma'
+import { Route as ComecarRouteImport } from './routes/comecar'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
@@ -42,9 +44,19 @@ const PagamentoRoute = PagamentoRouteImport.update({
   path: '/pagamento',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EntrarRoute = EntrarRouteImport.update({
+  id: '/entrar',
+  path: '/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CronogramaRoute = CronogramaRouteImport.update({
   id: '/cronograma',
   path: '/cronograma',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComecarRoute = ComecarRouteImport.update({
+  id: '/comecar',
+  path: '/comecar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
@@ -86,7 +98,9 @@ const ApiPublicMercadopagoRoute = ApiPublicMercadopagoRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
+  '/entrar': typeof EntrarRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
@@ -99,7 +113,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
+  '/entrar': typeof EntrarRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
@@ -114,7 +130,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteWithChildren
+  '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
+  '/entrar': typeof EntrarRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
@@ -130,7 +148,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/comecar'
     | '/cronograma'
+    | '/entrar'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
@@ -143,7 +163,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/comecar'
     | '/cronograma'
+    | '/entrar'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
@@ -157,7 +179,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/comecar'
     | '/cronograma'
+    | '/entrar'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
@@ -172,7 +196,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  ComecarRoute: typeof ComecarRoute
   CronogramaRoute: typeof CronogramaRoute
+  EntrarRoute: typeof EntrarRoute
   PagamentoRoute: typeof PagamentoRoute
   ProcessamentoRoute: typeof ProcessamentoRoute
   QuizRoute: typeof QuizRoute
@@ -210,11 +236,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagamentoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/entrar': {
+      id: '/entrar'
+      path: '/entrar'
+      fullPath: '/entrar'
+      preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cronograma': {
       id: '/cronograma'
       path: '/cronograma'
       fullPath: '/cronograma'
       preLoaderRoute: typeof CronogramaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comecar': {
+      id: '/comecar'
+      path: '/comecar'
+      fullPath: '/comecar'
+      preLoaderRoute: typeof ComecarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app': {
@@ -288,7 +328,9 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  ComecarRoute: ComecarRoute,
   CronogramaRoute: CronogramaRoute,
+  EntrarRoute: EntrarRoute,
   PagamentoRoute: PagamentoRoute,
   ProcessamentoRoute: ProcessamentoRoute,
   QuizRoute: QuizRoute,

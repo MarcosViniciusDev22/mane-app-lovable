@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Descubra como cuidar do seu cabelo do jeito certo. Responda o diagnóstico, mande 2 fotos e receba um cronograma capilar feito pro seu tipo. R$ 19,90, pronto na hora.",
+          "Descubra como cuidar do seu cabelo do jeito certo. Responda o diagnóstico, mande 1 foto e receba um cronograma capilar feito pro seu tipo. R$ 19,90, pronto na hora.",
       },
       { property: "og:title", content: "Maneapp — Cronograma Capilar Masculino" },
       {
@@ -234,9 +234,9 @@ const LANDING_HTML = `
   <span class="label" data-reveal>Cronograma Capilar Masculino</span>
   <h1 data-reveal>Seu cabelo não tá ruim.<br><span class="lt">Você só nunca</span> <em>soube cuidar dele.</em></h1>
   <div class="rule" data-reveal></div>
-  <p class="sub" data-reveal>Oleoso de tarde, caindo mais do que devia, ressecado, sem forma — e ninguém nunca te explicou o que fazer. <b>A gente explica.</b> Responde umas perguntas, manda 2 fotos, e recebe um cronograma feito pro SEU cabelo.</p>
+  <p class="sub" data-reveal>Oleoso de tarde, caindo mais do que devia, ressecado, sem forma — e ninguém nunca te explicou o que fazer. <b>A gente explica.</b> Responde umas perguntas, manda 1 foto, e recebe um cronograma feito pro SEU cabelo.</p>
   <div class="cta-wrap" data-reveal>
-    <a href="/pagamento" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
+    <a href="/comecar" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
     <div class="cta-support"><span>Pronto na hora</span><span>Feito pro seu tipo</span><span>R$ 19,90</span></div>
   </div>
 </header>
@@ -277,9 +277,9 @@ const LANDING_HTML = `
       <p>Perguntas rápidas sobre seu cabelo, sua rotina e o que te incomoda.</p>
     </div>
     <div class="step">
-      <div class="n">02<span>2 fotos</span></div>
-      <h3>Manda 2 fotos</h3>
-      <p>Topo da cabeça e rosto de frente. Usadas só pra análise e descartadas depois. Nada fica guardado.</p>
+      <div class="n">02<span>1 foto</span></div>
+      <h3>Manda 1 foto</h3>
+      <p>Só o topo da cabeça, visto de cima. Guardada de forma privada só durante a análise e apagada logo depois.</p>
     </div>
     <div class="step">
       <div class="n">03<span>Cronograma</span></div>
@@ -340,7 +340,7 @@ const LANDING_HTML = `
     <p class="anchor">Uma consulta com profissional sai de <s>R$ 150</s> pra cima. O seu cronograma sai por:</p>
     <div class="price-num"><small>R$</small> 19,90</div>
     <p class="once">Uma vez só · Sem assinatura · Acesso na hora</p>
-    <a href="/pagamento" data-cta class="btn">Quero meu cronograma agora <span class="arr">→</span></a>
+    <a href="/comecar" data-cta class="btn">Quero meu cronograma agora <span class="arr">→</span></a>
     <div class="cta-support"><span>Pix ou cartão</span><span>Pagamento seguro</span></div>
   </div>
 </section>
@@ -362,7 +362,7 @@ const LANDING_HTML = `
   </div>
   <div class="faqs" data-reveal>
     <details class="faq"><summary>Preciso entender de cabelo?<span class="pm"></span></summary><p class="ans">Zero. É feito justamente pra quem não faz ideia por onde começar.</p></details>
-    <details class="faq"><summary>Minhas fotos ficam guardadas?<span class="pm"></span></summary><p class="ans">Não. Servem só pra análise e são apagadas em seguida. Ninguém vê.</p></details>
+    <details class="faq"><summary>Minha foto fica guardada?<span class="pm"></span></summary><p class="ans">Não. Ela é guardada de forma privada só durante a análise e apagada logo depois. Ninguém vê.</p></details>
     <details class="faq"><summary>Quanto tempo até receber?<span class="pm"></span></summary><p class="ans">Na hora. Pagou, respondeu, recebeu o PDF. Simples.</p></details>
     <details class="faq"><summary>Serve pro meu tipo de cabelo?<span class="pm"></span></summary><p class="ans">Serve. Liso, ondulado, cacheado ou crespo — o cronograma é montado pelo seu perfil.</p></details>
     <details class="faq"><summary>E se eu não gostar?<span class="pm"></span></summary><p class="ans">Tem 7 dias de garantia. Não rolou, devolve o dinheiro.</p></details>
@@ -374,7 +374,7 @@ const LANDING_HTML = `
   <h2 data-reveal>Daqui a um mês seu cabelo<br>pode tá melhor.<br><em>Ou exatamente igual.</em></h2>
   <p data-reveal>A única diferença é parar de tentar no escuro e seguir um caminho que funciona. Custa menos que um lanche e fica com você pra sempre.</p>
   <div class="cta-wrap" data-reveal style="margin-top:8px">
-    <a href="/pagamento" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
+    <a href="/comecar" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
     <div class="cta-support"><span>Pronto na hora</span><span>R$ 19,90</span><span>Garantia de 7 dias</span></div>
   </div>
 </section>
@@ -405,12 +405,12 @@ function LandingPage() {
     );
     document.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
 
-    // Intercept CTA clicks → SPA navigate to /pagamento
+    // Intercept CTA clicks → SPA navigate to /comecar
     const onClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement)?.closest<HTMLAnchorElement>("a[data-cta]");
       if (!target) return;
       e.preventDefault();
-      navigate({ to: "/pagamento" as never });
+      navigate({ to: "/comecar" as never });
     };
     document.addEventListener("click", onClick);
 

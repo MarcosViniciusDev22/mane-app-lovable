@@ -1,6 +1,7 @@
-import { Link, Outlet } from "@tanstack/react-router";
-import { Calendar, Home, Sparkles, User } from "lucide-react";
-import type { ComponentType } from "react";
+import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Calendar, Home, Loader2, Sparkles, User } from "lucide-react";
+import { useEffect, useState, type ComponentType } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 type NavItem = {
   to: "/app" | "/app/cronograma" | "/app/produtos" | "/app/perfil";
@@ -17,12 +18,51 @@ const NAV: NavItem[] = [
 ];
 
 export function MobileShell() {
+  const navigate = useNavigate();
+  const [checando, setChecando] = useState(true);
+
+  // Gate de autenticação. O PWA abre direto em /app (start_url); se não há
+  // sessão (ex.: app instalado no iOS, que tem storage próprio), manda para o
+  // login por código. Evita a tela quebrada de "não carrega".
+  useEffect(() => {
+    let ativo = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!ativo) return;
+      if (!data.session) {
+        navigate({ to: "/entrar" as never });
+      } else {
+        setChecando(false);
+      }
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange(
+      (_evento, session) => {
+        if (!session) navigate({ to: "/entrar" as never });
+      },
+    );
+    return () => {
+      ativo = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [navigate]);
+
+  if (checando) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background">
+        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background">
       <header className="flex items-center justify-between px-6 pt-6 pb-4">
         <div className="flex items-baseline gap-2">
-          <span className="font-serif text-2xl tracking-tight text-primary">Mane</span>
-          <span className="font-serif text-2xl tracking-tight text-foreground">app</span>
+          <span className="font-serif text-2xl tracking-tight text-primary">
+            Mane
+          </span>
+          <span className="font-serif text-2xl tracking-tight text-foreground">
+            app
+          </span>
         </div>
         <span className="h-px w-10 bg-gold/60" aria-hidden />
       </header>

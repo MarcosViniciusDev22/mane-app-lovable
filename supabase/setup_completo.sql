@@ -47,8 +47,12 @@ CREATE TABLE IF NOT EXISTS public.analyses (
       'erro'
     )),
   pago BOOLEAN NOT NULL DEFAULT false,
+  -- Marca quando a foto temporária foi enviada (para varrer órfãs >30 min).
+  foto_uploaded_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE public.analyses
+  ADD COLUMN IF NOT EXISTS foto_uploaded_at TIMESTAMPTZ;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.analyses TO authenticated;
 GRANT ALL ON public.analyses TO service_role;
 ALTER TABLE public.analyses ENABLE ROW LEVEL SECURITY;
@@ -146,3 +150,13 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ---------------------------------------------------------------------
+-- Storage: bucket PRIVADO para as fotos temporárias do checkout.
+-- A foto é guardada só durante o pagamento, apagada após a IA processar
+-- ou varrida se órfã (>30 min). Acesso apenas via service role (server).
+-- Nenhuma política para anon/authenticated → nunca exposto publicamente.
+-- ---------------------------------------------------------------------
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('fotos-temp', 'fotos-temp', false)
+ON CONFLICT (id) DO UPDATE SET public = false;

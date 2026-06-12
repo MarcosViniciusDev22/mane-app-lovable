@@ -1,27 +1,6 @@
-// Armazenamento em memória (módulo) das fotos enviadas.
-// As fotos NUNCA são persistidas em banco ou storage — apenas trafegam
-// até a função de análise. São descartadas em reload.
-
-export type FotosAnalise = {
-  topo: string; // base64 data URL
-  rosto: string; // base64 data URL
-  analysisId: string;
-  criadoEm: number;
-};
-
-let memoria: FotosAnalise | null = null;
-
-export function setFotos(f: FotosAnalise) {
-  memoria = f;
-}
-
-export function getFotos(): FotosAnalise | null {
-  return memoria;
-}
-
-export function limparFotos() {
-  memoria = null;
-}
+// Compressão de imagem no client antes do upload.
+// (A foto não trafega mais em memória — vai para o storage privado via
+// salvarFotoTemp, pois precisa sobreviver à ida ao Mercado Pago.)
 
 /**
  * Redimensiona e comprime uma imagem no client.

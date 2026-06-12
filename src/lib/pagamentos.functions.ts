@@ -1,105 +1,71 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHost, getRequestHeader } from "@tanstack/react-start/server";
-import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Valor fixo do cronograma. Definido no servidor para impedir manipulação pelo cliente.
 const VALOR_CRONOGRAMA = 19.9;
 
-const inputSchema = z.object({
-  nome: z.string().trim().min(2, "Nome muito curto").max(120),
-  email: z.string().trim().email("Email inválido").max(255).toLowerCase(),
-  whatsapp: z
-    .string()
-    .trim()
-    .min(8, "WhatsApp inválido")
-    .max(20)
-    .regex(/^[0-9+\-\s()]+$/, "WhatsApp contém caracteres inválidos"),
-});
-
 function getBaseUrl() {
-  // Monta a URL pública para os back_urls do Mercado Pago.
+  // URL pública do app, definida em UMA variável (APP_URL) — assim trocar de
+  // domínio é mudar só esse env, em vez de espalhar pelo código.
+  // Ex.: APP_URL=https://maneapp.app
+  // Fallback: o host da requisição (cobre dev local e deploys de preview).
+  const fromEnv = process.env.APP_URL?.trim().replace(/\/+$/, "");
+  if (fromEnv) return fromEnv;
   const host = getRequestHost();
   const proto = getRequestHeader("x-forwarded-proto") ?? "https";
   return `${proto}://${host}`;
 }
 
-async function findOrCreateUser(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabaseAdmin: any,
-  data: { nome: string; email: string; whatsapp: string },
-) {
-  // Tenta achar usuário existente pelo email.
-  const { data: existing, error: listErr } = await supabaseAdmin.auth.admin.listUsers();
-  if (listErr) throw listErr;
-  const found = existing.users.find(
-    (u: { email?: string | null }) => u.email?.toLowerCase() === data.email,
-  );
-  if (found) return found.id as string;
-
-  // Cria conta automaticamente (sem senha — usuário fará login por magic link depois).
-  const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
-    email: data.email,
-    email_confirm: true,
-    user_metadata: { nome: data.nome, whatsapp: data.whatsapp },
-  });
-  if (createErr) throw createErr;
-  if (!created.user) throw new Error("Falha ao criar usuário");
-  return created.user.id as string;
-}
-
+/**
+ * Cria a preferência de pagamento no Mercado Pago (tela de desbloqueio).
+ *
+ * No fluxo invertido, o usuário JÁ está logado e já respondeu o quiz e enviou
+ * a foto. Aqui apenas geramos o checkout para a análise atual dele. Quem vira
+ * pago=true e dispara a IA é o webhook.
+ */
 export const criarPagamento = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => {
-    const result = inputSchema.safeParse(input);
-    if (!result.success) {
-      const msg = result.error.issues.map((i) => i.message).join(" • ");
-      throw new Error(msg || "Dados inválidos");
-    }
-    return result.data;
-  })
-  .handler(async ({ data }) => {
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+
     const accessToken = process.env.MP_ACCESS_TOKEN;
     if (!accessToken) {
       console.error("[criar-pagamento] MP_ACCESS_TOKEN não configurado");
-      throw new Error("Pagamento indisponível no momento. Tente novamente em instantes.");
-    }
-    // DEBUG: log temporário para verificar qual token está sendo usado
-    const tokenPrefix = accessToken.substring(0, 20);
-    console.log(`[criar-pagamento] Token sendo usado: ${tokenPrefix}...`);
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // 1) Garante o usuário (signup automático se necessário).
-    const userId = await findOrCreateUser(supabaseAdmin, data);
-
-    // Garante perfil (caso o trigger não tenha rodado por algum motivo).
-    await supabaseAdmin
-      .from("profiles")
-      .upsert(
-        { id: userId, nome: data.nome, email: data.email, whatsapp: data.whatsapp },
-        { onConflict: "id" },
+      throw new Error(
+        "Pagamento indisponível no momento. Tente novamente em instantes.",
       );
-
-    // 2) Cria analysis vazia em "aguardando_pagamento".
-    const { data: analysis, error: analysisErr } = await supabaseAdmin
-      .from("analyses")
-      .insert({
-        user_id: userId,
-        status: "aguardando_pagamento",
-        pago: false,
-      })
-      .select("id")
-      .single();
-    if (analysisErr || !analysis) {
-      console.error("[criar-pagamento] erro ao criar analysis", analysisErr);
-      throw new Error("Não foi possível iniciar o pagamento.");
     }
+
+    // 1) Acha a análise atual do usuário (mais recente em aberto).
+    const { data: analise, error: errAnalise } = await supabase
+      .from("analyses")
+      .select("id, pago, respostas_quiz, foto_uploaded_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (errAnalise) throw errAnalise;
+    if (!analise) throw new Error("Comece pelo diagnóstico antes de pagar.");
+    if (analise.pago) throw new Error("Esta análise já está paga.");
+    if (!analise.respostas_quiz)
+      throw new Error("Responda o questionário antes de pagar.");
+    if (!analise.foto_uploaded_at)
+      throw new Error("Envie sua foto antes de pagar.");
+
+    // 2) Dados do pagador (do perfil criado no início da jornada).
+    const { data: perfil } = await supabase
+      .from("profiles")
+      .select("nome, email")
+      .eq("id", userId)
+      .maybeSingle();
 
     // 3) Cria payment "pendente".
-    const { data: payment, error: paymentErr } = await supabaseAdmin
+    const { data: payment, error: paymentErr } = await supabase
       .from("payments")
       .insert({
         user_id: userId,
-        analysis_id: analysis.id,
+        analysis_id: analise.id,
         valor: VALOR_CRONOGRAMA,
         status: "pendente",
         metodo: "mercadopago_checkout_pro",
@@ -118,54 +84,66 @@ export const criarPagamento = createServerFn({ method: "POST" })
         {
           id: "cronograma-capilar",
           title: "Cronograma Capilar Personalizado",
-          description: "Diagnóstico e cronograma capilar masculino personalizado",
+          description:
+            "Diagnóstico e cronograma capilar masculino personalizado",
           quantity: 1,
           currency_id: "BRL",
           unit_price: VALOR_CRONOGRAMA,
         },
       ],
       payer: {
-        name: data.nome,
-        email: data.email,
+        name: perfil?.nome ?? undefined,
+        email: perfil?.email ?? undefined,
       },
       payment_methods: {
-        // Habilita PIX e cartão; bloqueia boleto e parcelamento por sobrar.
+        // Habilita PIX e cartão; bloqueia boleto por sobrar.
         excluded_payment_types: [{ id: "ticket" }, { id: "atm" }],
         installments: 12,
       },
       back_urls: {
-        success: `${baseUrl}/app?pagamento=sucesso&payment_id=${payment.id}`,
-        pending: `${baseUrl}/app?pagamento=pendente&payment_id=${payment.id}`,
+        success: `${baseUrl}/processamento?pagamento=sucesso&payment_id=${payment.id}`,
+        pending: `${baseUrl}/processamento?pagamento=pendente&payment_id=${payment.id}`,
         failure: `${baseUrl}/pagamento?status=falha&payment_id=${payment.id}`,
       },
+      // Webhook amarrado ao mesmo domínio (APP_URL). Garante que a notificação
+      // de pagamento chegue ao endpoint certo, independente do painel do MP.
+      notification_url: `${baseUrl}/api/public/mercadopago`,
       auto_return: "approved",
       external_reference: payment.id,
       statement_descriptor: "MANEAPP",
       metadata: {
         payment_id: payment.id,
-        analysis_id: analysis.id,
+        analysis_id: analise.id,
         user_id: userId,
       },
     };
 
-    const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
+    const mpRes = await fetch(
+      "https://api.mercadopago.com/checkout/preferences",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(preferenceBody),
       },
-      body: JSON.stringify(preferenceBody),
-    });
+    );
 
     if (!mpRes.ok) {
       const errText = await mpRes.text();
-      console.error("[criar-pagamento] Mercado Pago erro", mpRes.status, errText);
-      // Marca o pagamento como erro para auditoria.
-      await supabaseAdmin
+      console.error(
+        "[criar-pagamento] Mercado Pago erro",
+        mpRes.status,
+        errText,
+      );
+      await supabase
         .from("payments")
         .update({ status: "recusado" })
         .eq("id", payment.id);
-      throw new Error("Não foi possível gerar o link de pagamento. Tente novamente.");
+      throw new Error(
+        "Não foi possível gerar o link de pagamento. Tente novamente.",
+      );
     }
 
     const mpData = (await mpRes.json()) as {
@@ -174,28 +152,16 @@ export const criarPagamento = createServerFn({ method: "POST" })
       sandbox_init_point?: string;
     };
 
-    // DEBUG: log temporário da resposta da MP
-    console.log(
-      `[criar-pagamento] Resposta da MP - init_point: ${mpData.init_point?.substring(0, 50)}...`,
-    );
-    console.log(
-      `[criar-pagamento] Resposta da MP - sandbox_init_point: ${mpData.sandbox_init_point?.substring(0, 50) || "undefined"}...`,
-    );
-
     // Salva o ID da preferência para conciliação posterior pelo webhook.
-    await supabaseAdmin
+    await supabase
       .from("payments")
       .update({ mp_payment_id: mpData.id })
       .eq("id", payment.id);
 
-    const checkoutUrl = mpData.init_point;
-    console.log(
-      `[criar-pagamento] URL final sendo retornada: ${checkoutUrl.substring(0, 50)}...`,
-    );
-
+    // Produção: sempre o init_point (não o sandbox_init_point).
     return {
       payment_id: payment.id,
       preference_id: mpData.id,
-      init_point: checkoutUrl,
+      init_point: mpData.init_point,
     };
   });

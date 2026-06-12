@@ -59,13 +59,9 @@ async function extractPaymentId(request: Request): Promise<string | null> {
   // MP pode mandar o id em diferentes lugares dependendo do tipo de notificação.
   const url = new URL(request.url);
   const queryId =
-    url.searchParams.get("data.id") ??
-    url.searchParams.get("id") ??
-    null;
+    url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? null;
   const queryTopic =
-    url.searchParams.get("type") ??
-    url.searchParams.get("topic") ??
-    null;
+    url.searchParams.get("type") ?? url.searchParams.get("topic") ?? null;
 
   let bodyId: string | null = null;
   let bodyType: string | null = null;
@@ -109,6 +105,15 @@ export const Route = createFileRoute("/api/public/mercadopago")({
           return new Response("Webhook indisponível", { status: 503 });
         }
 
+        // Limpeza oportunista de fotos órfãs (checkouts abandonados >30 min).
+        // Não depende de cron; roda em todo POST do webhook.
+        try {
+          const { varrerFotosOrfas } = await import("@/lib/fotos.server");
+          await varrerFotosOrfas();
+        } catch (err) {
+          console.error("[mp-webhook] varredura de fotos falhou", err);
+        }
+
         const mpPaymentId = await extractPaymentId(request);
         if (!mpPaymentId) {
           // Notificação irrelevante (não é de pagamento) — confirma para não retornar.
@@ -128,7 +133,10 @@ export const Route = createFileRoute("/api/public/mercadopago")({
         );
 
         if (mpRes.status === 404) {
-          console.warn("[mp-webhook] pagamento não encontrado no MP", mpPaymentId);
+          console.warn(
+            "[mp-webhook] pagamento não encontrado no MP",
+            mpPaymentId,
+          );
           // Não tem o que fazer — confirma para o MP parar de tentar.
           return new Response(JSON.stringify({ not_found: true }), {
             status: 200,
@@ -161,9 +169,8 @@ export const Route = createFileRoute("/api/public/mercadopago")({
           });
         }
 
-        const { supabaseAdmin } = await import(
-          "@/integrations/supabase/client.server"
-        );
+        const { supabaseAdmin } =
+          await import("@/integrations/supabase/client.server");
 
         // Busca o pagamento interno pelo external_reference (id da row em payments).
         const { data: paymentRow, error: fetchErr } = await supabaseAdmin
@@ -192,9 +199,24 @@ export const Route = createFileRoute("/api/public/mercadopago")({
         const mapped = mapStatus(mpPayment.status);
 
         // Idempotência: se já está aprovado e a nova notificação também é aprovado,
-        // não precisa reescrever. Mas se passou de aprovado para refunded/charged_back,
-        // permitimos a mudança.
-        if (paymentRow.status === mapped.internal && mapped.internal === "aprovado") {
+        // não reescrevemos o pagamento. Mas AINDA garantimos a entrega — se uma
+        // tentativa anterior de gerar o cronograma falhou (e o MP está repetindo),
+        // geramos agora. gerarCronograma é idempotente: se já existe, não refaz.
+        if (
+          paymentRow.status === mapped.internal &&
+          mapped.internal === "aprovado"
+        ) {
+          try {
+            const { gerarCronograma } =
+              await import("@/lib/gerar-cronograma.server");
+            await gerarCronograma(paymentRow.analysis_id);
+          } catch (genErr) {
+            console.error(
+              "[mp-webhook] falha ao garantir cronograma (retry)",
+              genErr,
+            );
+            return new Response("Geração pendente", { status: 503 });
+          }
           return new Response(JSON.stringify({ ok: true, unchanged: true }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
@@ -207,7 +229,8 @@ export const Route = createFileRoute("/api/public/mercadopago")({
           .update({
             status: mapped.internal,
             mp_payment_id: String(mpPayment.id),
-            metodo: mpPayment.payment_method_id ?? mpPayment.payment_type_id ?? null,
+            metodo:
+              mpPayment.payment_method_id ?? mpPayment.payment_type_id ?? null,
           })
           .eq("id", paymentRow.id);
 
@@ -234,6 +257,33 @@ export const Route = createFileRoute("/api/public/mercadopago")({
         if (updAnalErr) {
           console.error("[mp-webhook] erro ao atualizar analysis", updAnalErr);
           return new Response("Erro interno", { status: 503 });
+        }
+
+        // Pagamento aprovado → dispara a geração do cronograma AQUI (única vez
+        // que a IA é chamada, sempre depois de pago=true). Tem retry + fallback
+        // e é idempotente, então o cliente nunca paga sem receber, mesmo se
+        // fechar o navegador.
+        if (mapped.internal === "aprovado") {
+          try {
+            const { gerarCronograma } =
+              await import("@/lib/gerar-cronograma.server");
+            const res = await gerarCronograma(paymentRow.analysis_id);
+            console.log(
+              "[mp-webhook] cronograma gerado",
+              paymentRow.analysis_id,
+              res.jaExistia
+                ? "(já existia)"
+                : res.usouFallback
+                  ? "(fallback)"
+                  : "(IA)",
+            );
+          } catch (genErr) {
+            // pago já está gravado. Devolve 503 para o MP repetir; a geração é
+            // idempotente e a tela de processamento também tenta como rede de
+            // segurança. Assim a entrega não se perde.
+            console.error("[mp-webhook] falha ao gerar cronograma", genErr);
+            return new Response("Geração pendente", { status: 503 });
+          }
         }
 
         console.log(

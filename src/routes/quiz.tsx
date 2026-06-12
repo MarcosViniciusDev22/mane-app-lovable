@@ -14,7 +14,11 @@ export const Route = createFileRoute("/quiz")({
   head: () => ({
     meta: [
       { title: "Diagnóstico Capilar — Maneapp" },
-      { name: "description", content: "Responda ao questionário para receber seu cronograma capilar personalizado." },
+      {
+        name: "description",
+        content:
+          "Responda ao questionário para receber seu cronograma capilar personalizado.",
+      },
     ],
   }),
   component: QuizPage,
@@ -22,116 +26,242 @@ export const Route = createFileRoute("/quiz")({
 
 type Option = { value: string; label: string };
 type Question =
-  | { id: string; bloco: string; tipo: "texto"; pergunta: string; placeholder?: string; multiline?: boolean; obrigatorio?: boolean }
-  | { id: string; bloco: string; tipo: "unica"; pergunta: string; opcoes: Option[] }
-  | { id: string; bloco: string; tipo: "multipla"; pergunta: string; opcoes: Option[]; permiteNenhum?: boolean };
+  | {
+      id: string;
+      bloco: string;
+      tipo: "texto";
+      pergunta: string;
+      placeholder?: string;
+      multiline?: boolean;
+      obrigatorio?: boolean;
+    }
+  | {
+      id: string;
+      bloco: string;
+      tipo: "unica";
+      pergunta: string;
+      opcoes: Option[];
+    }
+  | {
+      id: string;
+      bloco: string;
+      tipo: "multipla";
+      pergunta: string;
+      opcoes: Option[];
+      permiteNenhum?: boolean;
+    };
 
 const QUESTIONS: Question[] = [
-  { id: "nome", bloco: "Identificação", tipo: "texto", pergunta: "Qual é o seu nome?", placeholder: "Seu primeiro nome", obrigatorio: true },
-  { id: "idade", bloco: "Identificação", tipo: "unica", pergunta: "Qual é a sua idade?", opcoes: [
-    { value: "18-24", label: "18 a 24 anos" },
-    { value: "25-34", label: "25 a 34 anos" },
-    { value: "35-44", label: "35 a 44 anos" },
-    { value: "45-54", label: "45 a 54 anos" },
-    { value: "55+", label: "55 anos ou mais" },
-  ]},
-  { id: "formato", bloco: "Tipo de cabelo", tipo: "unica", pergunta: "Qual o formato natural do seu cabelo?", opcoes: [
-    { value: "liso", label: "Liso" },
-    { value: "ondulado", label: "Ondulado" },
-    { value: "cacheado", label: "Cacheado" },
-    { value: "crespo", label: "Crespo" },
-  ]},
-  { id: "espessura", bloco: "Tipo de cabelo", tipo: "unica", pergunta: "Qual a espessura dos seus fios?", opcoes: [
-    { value: "finos", label: "Finos" },
-    { value: "medios", label: "Médios" },
-    { value: "grossos", label: "Grossos" },
-    { value: "nao_sei", label: "Não sei dizer" },
-  ]},
-  { id: "comprimento", bloco: "Tipo de cabelo", tipo: "unica", pergunta: "Qual o comprimento hoje?", opcoes: [
-    { value: "maquina", label: "Bem curto / máquina" },
-    { value: "curto", label: "Curto" },
-    { value: "medio", label: "Médio" },
-    { value: "longo", label: "Longo" },
-  ]},
-  { id: "fim_do_dia", bloco: "O problema", tipo: "unica", pergunta: "Como o cabelo e couro ficam no fim do dia?", opcoes: [
-    { value: "oleoso_raiz", label: "Oleoso na raiz" },
-    { value: "normal", label: "Normal" },
-    { value: "seco_pontas", label: "Ressecado nas pontas" },
-    { value: "misto", label: "Oleoso na raiz e seco nas pontas" },
-  ]},
-  { id: "lavagem", bloco: "O problema", tipo: "unica", pergunta: "Com que frequência você lava o cabelo hoje?", opcoes: [
-    { value: "todo_dia", label: "Todo dia" },
-    { value: "dia_sim_dia_nao", label: "Dia sim, dia não" },
-    { value: "2_3_semana", label: "2 a 3 vezes por semana" },
-    { value: "1_ou_menos", label: "1 vez por semana ou menos" },
-  ]},
-  { id: "queda", bloco: "O problema", tipo: "unica", pergunta: "Você sente queda de cabelo?", opcoes: [
-    { value: "nao", label: "Não percebo" },
-    { value: "pouco", label: "Um pouco, me preocupa" },
-    { value: "bastante", label: "Sim, bastante" },
-    { value: "entradas", label: "Já tenho entradas ou afinamento" },
-  ]},
-  { id: "couro", bloco: "O problema", tipo: "unica", pergunta: "Como está o seu couro cabeludo?", opcoes: [
-    { value: "normal", label: "Normal" },
-    { value: "coca", label: "Coça" },
-    { value: "caspa", label: "Descama ou tem caspa" },
-    { value: "oleoso", label: "Muito oleoso" },
-    { value: "sensivel", label: "Sensível ou vermelho" },
-  ]},
-  { id: "sinais", bloco: "O problema", tipo: "multipla", pergunta: "Quais sinais você nota no cabelo?", permiteNenhum: true, opcoes: [
-    { value: "frizz", label: "Frizz" },
-    { value: "pontas_ressecadas", label: "Pontas ressecadas" },
-    { value: "sem_brilho", label: "Falta de brilho" },
-    { value: "embaraca", label: "Embaraça fácil" },
-    { value: "muito_volume", label: "Volume demais" },
-    { value: "pouco_volume", label: "Volume de menos" },
-    { value: "nenhum", label: "Nenhum desses" },
-  ]},
-  { id: "quimica", bloco: "Histórico", tipo: "unica", pergunta: "Você fez algum procedimento químico?", opcoes: [
-    { value: "nunca", label: "Nunca" },
-    { value: "progressiva", label: "Progressiva ou alisamento" },
-    { value: "descoloracao", label: "Descoloração" },
-    { value: "coloracao", label: "Coloração" },
-    { value: "mais_de_um", label: "Mais de um" },
-  ]},
-  { id: "calor", bloco: "Histórico", tipo: "unica", pergunta: "Você usa secador, prancha ou outras fontes de calor?", opcoes: [
-    { value: "nunca", label: "Nunca" },
-    { value: "as_vezes", label: "Às vezes" },
-    { value: "quase_todo_dia", label: "Quase todo dia" },
-  ]},
-  { id: "exposicao", bloco: "Histórico", tipo: "multipla", pergunta: "A que o seu cabelo é exposto no dia a dia?", permiteNenhum: true, opcoes: [
-    { value: "sol", label: "Sol forte" },
-    { value: "suor", label: "Suor intenso" },
-    { value: "bone", label: "Boné ou capacete" },
-    { value: "piscina_mar", label: "Piscina ou mar" },
-    { value: "ar_condicionado", label: "Ar-condicionado" },
-    { value: "nenhum", label: "Nenhum desses" },
-  ]},
-  { id: "usa_hoje", bloco: "Rotina", tipo: "multipla", pergunta: "O que você usa hoje no cabelo?", opcoes: [
-    { value: "so_shampoo", label: "Só shampoo" },
-    { value: "shampoo_cond", label: "Shampoo e condicionador" },
-    { value: "2em1", label: "Shampoo 2 em 1" },
-    { value: "pomada", label: "Pomada, cera ou gel" },
-    { value: "leavein", label: "Leave-in ou creme" },
-    { value: "oleo", label: "Óleo" },
-    { value: "minoxidil", label: "Minoxidil" },
-    { value: "sabonete", label: "Sabonete ou o que tiver" },
-  ]},
-  { id: "rotina_texto", bloco: "Rotina", tipo: "texto", pergunta: "Descreva sua rotina de cuidados.", placeholder: "Como é o seu banho, o que você passa, com que frequência...", multiline: true },
-  { id: "tempo", bloco: "Rotina", tipo: "unica", pergunta: "Quanto tempo por dia você topa dedicar?", opcoes: [
-    { value: "minimo", label: "O mínimo, 1 a 2 minutos" },
-    { value: "pouco", label: "Um pouco, 5 minutos" },
-    { value: "necessario", label: "O necessário, 10 minutos ou mais" },
-  ]},
-  { id: "objetivo", bloco: "Objetivo", tipo: "unica", pergunta: "Qual é o seu principal objetivo?", opcoes: [
-    { value: "oleosidade", label: "Controlar oleosidade" },
-    { value: "queda", label: "Reduzir queda" },
-    { value: "hidratar", label: "Hidratar e acabar com o ressecamento" },
-    { value: "frizz", label: "Domar o frizz" },
-    { value: "crescer", label: "Crescer mais forte" },
-    { value: "saude_geral", label: "Saúde geral" },
-  ]},
-  { id: "extra", bloco: "Objetivo", tipo: "texto", pergunta: "Tem algo a mais que eu deva saber?", placeholder: "Alergias, sensibilidades, metas, qualquer detalhe.", multiline: true },
+  {
+    id: "nome",
+    bloco: "Identificação",
+    tipo: "texto",
+    pergunta: "Qual é o seu nome?",
+    placeholder: "Seu primeiro nome",
+    obrigatorio: true,
+  },
+  {
+    id: "idade",
+    bloco: "Identificação",
+    tipo: "unica",
+    pergunta: "Qual é a sua idade?",
+    opcoes: [
+      { value: "18-24", label: "18 a 24 anos" },
+      { value: "25-34", label: "25 a 34 anos" },
+      { value: "35-44", label: "35 a 44 anos" },
+      { value: "45-54", label: "45 a 54 anos" },
+      { value: "55+", label: "55 anos ou mais" },
+    ],
+  },
+  {
+    id: "formato",
+    bloco: "Tipo de cabelo",
+    tipo: "unica",
+    pergunta: "Qual o formato natural do seu cabelo?",
+    opcoes: [
+      { value: "liso", label: "Liso" },
+      { value: "ondulado", label: "Ondulado" },
+      { value: "cacheado", label: "Cacheado" },
+      { value: "crespo", label: "Crespo" },
+    ],
+  },
+  {
+    id: "espessura",
+    bloco: "Tipo de cabelo",
+    tipo: "unica",
+    pergunta: "Qual a espessura dos seus fios?",
+    opcoes: [
+      { value: "finos", label: "Finos" },
+      { value: "medios", label: "Médios" },
+      { value: "grossos", label: "Grossos" },
+      { value: "nao_sei", label: "Não sei dizer" },
+    ],
+  },
+  {
+    id: "comprimento",
+    bloco: "Tipo de cabelo",
+    tipo: "unica",
+    pergunta: "Qual o comprimento hoje?",
+    opcoes: [
+      { value: "maquina", label: "Bem curto / máquina" },
+      { value: "curto", label: "Curto" },
+      { value: "medio", label: "Médio" },
+      { value: "longo", label: "Longo" },
+    ],
+  },
+  {
+    id: "fim_do_dia",
+    bloco: "O problema",
+    tipo: "unica",
+    pergunta: "Como o cabelo e couro ficam no fim do dia?",
+    opcoes: [
+      { value: "oleoso_raiz", label: "Oleoso na raiz" },
+      { value: "normal", label: "Normal" },
+      { value: "seco_pontas", label: "Ressecado nas pontas" },
+      { value: "misto", label: "Oleoso na raiz e seco nas pontas" },
+    ],
+  },
+  {
+    id: "lavagem",
+    bloco: "O problema",
+    tipo: "unica",
+    pergunta: "Com que frequência você lava o cabelo hoje?",
+    opcoes: [
+      { value: "todo_dia", label: "Todo dia" },
+      { value: "dia_sim_dia_nao", label: "Dia sim, dia não" },
+      { value: "2_3_semana", label: "2 a 3 vezes por semana" },
+      { value: "1_ou_menos", label: "1 vez por semana ou menos" },
+    ],
+  },
+  {
+    id: "queda",
+    bloco: "O problema",
+    tipo: "unica",
+    pergunta: "Você sente queda de cabelo?",
+    opcoes: [
+      { value: "nao", label: "Não percebo" },
+      { value: "pouco", label: "Um pouco, me preocupa" },
+      { value: "bastante", label: "Sim, bastante" },
+      { value: "entradas", label: "Já tenho entradas ou afinamento" },
+    ],
+  },
+  {
+    id: "couro",
+    bloco: "O problema",
+    tipo: "unica",
+    pergunta: "Como está o seu couro cabeludo?",
+    opcoes: [
+      { value: "normal", label: "Normal" },
+      { value: "coca", label: "Coça" },
+      { value: "caspa", label: "Descama ou tem caspa" },
+      { value: "oleoso", label: "Muito oleoso" },
+      { value: "sensivel", label: "Sensível ou vermelho" },
+    ],
+  },
+  {
+    id: "sinais",
+    bloco: "O problema",
+    tipo: "multipla",
+    pergunta: "Quais sinais você nota no cabelo?",
+    permiteNenhum: true,
+    opcoes: [
+      { value: "frizz", label: "Frizz" },
+      { value: "pontas_ressecadas", label: "Pontas ressecadas" },
+      { value: "sem_brilho", label: "Falta de brilho" },
+      { value: "embaraca", label: "Embaraça fácil" },
+      { value: "muito_volume", label: "Volume demais" },
+      { value: "pouco_volume", label: "Volume de menos" },
+      { value: "nenhum", label: "Nenhum desses" },
+    ],
+  },
+  {
+    id: "quimica",
+    bloco: "Histórico",
+    tipo: "unica",
+    pergunta: "Você fez algum procedimento químico?",
+    opcoes: [
+      { value: "nunca", label: "Nunca" },
+      { value: "progressiva", label: "Progressiva ou alisamento" },
+      { value: "descoloracao", label: "Descoloração" },
+      { value: "coloracao", label: "Coloração" },
+      { value: "mais_de_um", label: "Mais de um" },
+    ],
+  },
+  {
+    id: "calor",
+    bloco: "Histórico",
+    tipo: "unica",
+    pergunta: "Você usa secador, prancha ou outras fontes de calor?",
+    opcoes: [
+      { value: "nunca", label: "Nunca" },
+      { value: "as_vezes", label: "Às vezes" },
+      { value: "quase_todo_dia", label: "Quase todo dia" },
+    ],
+  },
+  {
+    id: "exposicao",
+    bloco: "Histórico",
+    tipo: "multipla",
+    pergunta: "A que o seu cabelo é exposto no dia a dia?",
+    permiteNenhum: true,
+    opcoes: [
+      { value: "sol", label: "Sol forte" },
+      { value: "suor", label: "Suor intenso" },
+      { value: "bone", label: "Boné ou capacete" },
+      { value: "piscina_mar", label: "Piscina ou mar" },
+      { value: "ar_condicionado", label: "Ar-condicionado" },
+      { value: "nenhum", label: "Nenhum desses" },
+    ],
+  },
+  {
+    id: "usa_hoje",
+    bloco: "Rotina",
+    tipo: "multipla",
+    pergunta: "O que você usa hoje no cabelo?",
+    opcoes: [
+      { value: "so_shampoo", label: "Só shampoo" },
+      { value: "shampoo_cond", label: "Shampoo e condicionador" },
+      { value: "2em1", label: "Shampoo 2 em 1" },
+      { value: "pomada", label: "Pomada, cera ou gel" },
+      { value: "leavein", label: "Leave-in ou creme" },
+      { value: "oleo", label: "Óleo" },
+      { value: "minoxidil", label: "Minoxidil" },
+      { value: "sabonete", label: "Sabonete ou o que tiver" },
+    ],
+  },
+  {
+    id: "tempo",
+    bloco: "Rotina",
+    tipo: "unica",
+    pergunta: "Quanto tempo por dia você topa dedicar?",
+    opcoes: [
+      { value: "minimo", label: "O mínimo, 1 a 2 minutos" },
+      { value: "pouco", label: "Um pouco, 5 minutos" },
+      { value: "necessario", label: "O necessário, 10 minutos ou mais" },
+    ],
+  },
+  {
+    id: "objetivo",
+    bloco: "Objetivo",
+    tipo: "unica",
+    pergunta: "Qual é o seu principal objetivo?",
+    opcoes: [
+      { value: "oleosidade", label: "Controlar oleosidade" },
+      { value: "queda", label: "Reduzir queda" },
+      { value: "hidratar", label: "Hidratar e acabar com o ressecamento" },
+      { value: "frizz", label: "Domar o frizz" },
+      { value: "crescer", label: "Crescer mais forte" },
+      { value: "saude_geral", label: "Saúde geral" },
+    ],
+  },
+  {
+    id: "extra",
+    bloco: "Objetivo",
+    tipo: "texto",
+    pergunta: "Tem algo a mais que eu deva saber?",
+    placeholder: "Alergias, sensibilidades, metas, qualquer detalhe.",
+    multiline: true,
+  },
 ];
 
 type Respostas = Record<string, string | string[]>;
@@ -149,20 +279,26 @@ function QuizPage() {
 
   const [permitido, setPermitido] = useState(false);
 
-  // Gate: sem auth ou sem análise paga -> /pagamento
+  // Gate: o quiz vem antes do pagamento. Só exige estar logado com uma análise
+  // em aberto. Sem isso (não logado / sem análise) -> volta para /comecar.
   useEffect(() => {
     if (analiseQuery.isLoading) return;
     if (analiseQuery.isError) {
-      navigate({ to: "/pagamento" });
+      navigate({ to: "/comecar" as never });
       return;
     }
     const a = analiseQuery.data?.analysis;
-    if (!a || !a.pago) {
-      navigate({ to: "/pagamento" });
+    if (!a) {
+      navigate({ to: "/comecar" as never });
       return;
     }
     setPermitido(true);
-  }, [analiseQuery.isLoading, analiseQuery.isError, analiseQuery.data, navigate]);
+  }, [
+    analiseQuery.isLoading,
+    analiseQuery.isError,
+    analiseQuery.data,
+    navigate,
+  ]);
 
   const [step, setStep] = useState(0);
   const [respostas, setRespostas] = useState<Respostas>({});
@@ -171,9 +307,14 @@ function QuizPage() {
 
   // Carrega respostas já salvas (se o usuário retomar).
   useEffect(() => {
-    const existentes = analiseQuery.data?.analysis?.respostas_quiz as Respostas | null | undefined;
+    const existentes = analiseQuery.data?.analysis?.respostas_quiz as
+      | Respostas
+      | null
+      | undefined;
     if (existentes && typeof existentes === "object") {
-      setRespostas((prev) => (Object.keys(prev).length === 0 ? existentes : prev));
+      setRespostas((prev) =>
+        Object.keys(prev).length === 0 ? existentes : prev,
+      );
     }
   }, [analiseQuery.data]);
 
@@ -185,10 +326,12 @@ function QuizPage() {
 
   const podeAvancar = useMemo(() => {
     if (q.tipo === "texto") {
-      if (q.obrigatorio) return typeof valorAtual === "string" && valorAtual.trim().length > 0;
+      if (q.obrigatorio)
+        return typeof valorAtual === "string" && valorAtual.trim().length > 0;
       return true;
     }
-    if (q.tipo === "unica") return typeof valorAtual === "string" && valorAtual.length > 0;
+    if (q.tipo === "unica")
+      return typeof valorAtual === "string" && valorAtual.length > 0;
     return Array.isArray(valorAtual) && valorAtual.length > 0;
   }, [q, valorAtual]);
 
@@ -198,7 +341,8 @@ function QuizPage() {
 
   function toggleMultipla(value: string) {
     const atual = Array.isArray(valorAtual) ? valorAtual : [];
-    const isNenhum = q.tipo === "multipla" && q.permiteNenhum && value === "nenhum";
+    const isNenhum =
+      q.tipo === "multipla" && q.permiteNenhum && value === "nenhum";
     let novo: string[];
     if (atual.includes(value)) {
       novo = atual.filter((v) => v !== value);
@@ -226,7 +370,10 @@ function QuizPage() {
       // Próxima etapa: upload de fotos (tela criada em seguida).
       window.location.href = "/upload-fotos";
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Não foi possível salvar suas respostas.";
+      const msg =
+        e instanceof Error
+          ? e.message
+          : "Não foi possível salvar suas respostas.";
       setErro(msg);
     } finally {
       setSalvando(false);
@@ -235,7 +382,7 @@ function QuizPage() {
 
   function voltar() {
     if (step === 0) {
-      navigate({ to: "/app" });
+      navigate({ to: "/" });
       return;
     }
     setStep((s) => s - 1);
@@ -273,11 +420,13 @@ function QuizPage() {
       </header>
 
       <main className="flex flex-1 flex-col px-6 pb-32 pt-6">
-        <h1 className="font-serif text-3xl leading-tight text-foreground">{q.pergunta}</h1>
+        <h1 className="font-serif text-3xl leading-tight text-foreground">
+          {q.pergunta}
+        </h1>
 
         <div className="mt-8 flex-1">
-          {q.tipo === "texto" && (
-            q.multiline ? (
+          {q.tipo === "texto" &&
+            (q.multiline ? (
               <Textarea
                 value={typeof valorAtual === "string" ? valorAtual : ""}
                 onChange={(e) => setValor(e.target.value.slice(0, 1000))}
@@ -293,8 +442,7 @@ function QuizPage() {
                 className="h-12 border-border bg-card text-base"
                 autoFocus
               />
-            )
-          )}
+            ))}
 
           {q.tipo === "unica" && (
             <div className="flex flex-col gap-3">
@@ -321,7 +469,9 @@ function QuizPage() {
 
           {q.tipo === "multipla" && (
             <div className="flex flex-col gap-3">
-              <p className="text-xs text-muted-foreground">Selecione todas as que se aplicam.</p>
+              <p className="text-xs text-muted-foreground">
+                Selecione todas as que se aplicam.
+              </p>
               {q.opcoes.map((op) => {
                 const arr = Array.isArray(valorAtual) ? valorAtual : [];
                 const selected = arr.includes(op.value);
@@ -341,7 +491,9 @@ function QuizPage() {
                     <span
                       className={cn(
                         "ml-3 inline-flex h-5 w-5 items-center justify-center rounded-sm border",
-                        selected ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border",
                       )}
                       aria-hidden
                     >
@@ -374,9 +526,13 @@ function QuizPage() {
               Salvando...
             </>
           ) : step === total - 1 ? (
-            <>Concluir e enviar fotos <ArrowRight className="h-4 w-4" /></>
+            <>
+              Concluir e enviar fotos <ArrowRight className="h-4 w-4" />
+            </>
           ) : (
-            <>Avançar <ArrowRight className="h-4 w-4" /></>
+            <>
+              Avançar <ArrowRight className="h-4 w-4" />
+            </>
           )}
         </Button>
       </footer>
