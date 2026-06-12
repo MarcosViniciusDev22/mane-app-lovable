@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Share,
   Plus,
+  LogOut,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -60,6 +61,7 @@ function redimensionar(file: File, max = 256): Promise<string> {
 }
 
 function PerfilTab() {
+  const navigate = useNavigate();
   const [nome, setNome] = useState("Usuário");
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
@@ -114,6 +116,16 @@ function PerfilTab() {
     } catch {
       // ignora
     }
+  }
+
+  async function sair() {
+    await supabase.auth.signOut();
+    try {
+      localStorage.removeItem("maneapp:avatar");
+    } catch {
+      // ignora
+    }
+    navigate({ to: "/entrar" as never });
   }
 
   async function salvarNome() {
@@ -179,7 +191,9 @@ function PerfilTab() {
             <Pencil className="h-4 w-4 text-muted-foreground" />
           </button>
         </div>
-        {email && <span className="mt-1 text-sm text-muted-foreground">{email}</span>}
+        {email && (
+          <span className="mt-1 text-sm text-muted-foreground">{email}</span>
+        )}
       </div>
 
       {/* Opções */}
@@ -188,7 +202,9 @@ function PerfilTab() {
         <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5">
           <div className="flex items-center gap-3">
             <Moon className="h-5 w-5 text-primary" />
-            <span className="text-sm font-medium text-foreground">Tema escuro</span>
+            <span className="text-sm font-medium text-foreground">
+              Tema escuro
+            </span>
           </div>
           <Switch checked={escuro} onCheckedChange={alternarTema} />
         </div>
@@ -218,8 +234,8 @@ function PerfilTab() {
               <div>
                 <p className="font-semibold">Android (Chrome)</p>
                 <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
-                  Toque no menu ⋮ → <Plus className="inline h-4 w-4" /> "Instalar app"
-                  (ou "Adicionar à tela inicial").
+                  Toque no menu ⋮ → <Plus className="inline h-4 w-4" />{" "}
+                  "Instalar app" (ou "Adicionar à tela inicial").
                 </p>
               </div>
             </div>
@@ -237,6 +253,17 @@ function PerfilTab() {
         >
           <Linha icon={MessageCircle} label="Falar no WhatsApp" />
         </a>
+
+        {/* Sair da conta */}
+        <button type="button" onClick={sair} className="w-full">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5 transition-colors active:bg-muted/60">
+            <div className="flex items-center gap-3">
+              <LogOut className="h-5 w-5 text-primary" />
+              <span className="text-sm font-medium text-foreground">Sair</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </div>
+        </button>
       </div>
 
       {/* Editar nome */}
@@ -253,7 +280,10 @@ function PerfilTab() {
             autoFocus
           />
           <DialogFooter>
-            <Button onClick={salvarNome} disabled={salvando || !rascunho.trim()}>
+            <Button
+              onClick={salvarNome}
+              disabled={salvando || !rascunho.trim()}
+            >
               {salvando ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>

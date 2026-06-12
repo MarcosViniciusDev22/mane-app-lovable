@@ -79,14 +79,6 @@ function EntrarPage() {
   return (
     <main className="min-h-screen bg-background text-foreground flex items-start justify-center px-5 py-10">
       <div className="w-full max-w-md">
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/" })}
-          className="text-sm text-muted-foreground hover:text-foreground mb-6"
-        >
-          ← Voltar
-        </button>
-
         <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
           <Mail className="h-6 w-6 text-primary" />
         </div>

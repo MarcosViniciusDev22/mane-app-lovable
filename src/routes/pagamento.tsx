@@ -10,7 +10,6 @@ import { Check, Loader2, Lock } from "lucide-react";
 import { z } from "zod";
 
 import { criarPagamento } from "@/lib/pagamentos.functions";
-import { liberarAcessoTeste } from "@/lib/dev.functions";
 import { getMinhaAnalise } from "@/lib/quiz.functions";
 import { Button } from "@/components/ui/button";
 
@@ -45,7 +44,6 @@ function PagamentoPage() {
   const search = useSearch({ from: "/pagamento" });
   const navigate = useNavigate();
   const criar = useServerFn(criarPagamento);
-  const liberarTeste = useServerFn(liberarAcessoTeste);
 
   const analiseQuery = useQuery({
     queryKey: ["minha-analise"],
@@ -54,7 +52,6 @@ function PagamentoPage() {
 
   const [permitido, setPermitido] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [devLoading, setDevLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(
     search.status === "falha"
       ? "O pagamento anterior não foi concluído. Tente novamente."
@@ -98,22 +95,6 @@ function PagamentoPage() {
           : "Não foi possível iniciar o pagamento.";
       setErro(message);
       setLoading(false);
-    }
-  }
-
-  async function handleDevBypass() {
-    setErro(null);
-    setDevLoading(true);
-    try {
-      await liberarTeste();
-      navigate({ to: "/processamento" });
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Não foi possível liberar o acesso de teste.";
-      setErro(message);
-      setDevLoading(false);
     }
   }
 
@@ -169,7 +150,7 @@ function PagamentoPage() {
         <button
           type="button"
           onClick={pagar}
-          disabled={loading || devLoading}
+          disabled={loading}
           className="w-full bg-primary text-primary-foreground font-medium py-3 rounded-md hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {loading ? (
@@ -188,18 +169,6 @@ function PagamentoPage() {
         <p className="text-xs text-muted-foreground text-center pt-3">
           Pagamento seguro via Pix ou cartão, processado pelo Mercado Pago.
         </p>
-
-        {/* DEV ONLY — remover antes do lançamento */}
-        <div className="pt-6 mt-4 border-t border-dashed border-muted-foreground/20">
-          <button
-            type="button"
-            onClick={handleDevBypass}
-            disabled={devLoading || loading}
-            className="w-full text-xs text-muted-foreground/70 hover:text-foreground py-2 rounded-md border border-dashed border-muted-foreground/30 disabled:opacity-60"
-          >
-            {devLoading ? "Liberando…" : "🔧 Liberar acesso (teste)"}
-          </button>
-        </div>
       </div>
     </main>
   );
