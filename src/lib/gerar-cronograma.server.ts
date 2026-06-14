@@ -14,8 +14,10 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { baixarFotoTempDataUrl, apagarFotoTemp } from "@/lib/fotos.server";
 
-const TIMEOUT_POR_TENTATIVA_MS = 20_000;
-const MAX_TENTATIVAS = 3;
+// Sonnet responde em ~10-15s; 30s dá folga. 2 tentativas (pior caso 60s) cabem
+// no orçamento da função do Vercel — na prática a 1ª já resolve.
+const TIMEOUT_POR_TENTATIVA_MS = 30_000;
+const MAX_TENTATIVAS = 2;
 
 const SISTEMA = `Você é o especialista capilar do Maneapp. Analise as respostas do questionário e UMA foto do topo da cabeça (vista de cima) de um homem, e produza um cronograma capilar personalizado, fundamentado em tricologia.
 
@@ -141,7 +143,7 @@ async function chamarClaude(
   const topo = extrairBase64(fotoTopo);
 
   const body = {
-    model: "claude-opus-4-8",
+    model: "claude-sonnet-4-6",
     max_tokens: 4000,
     system: SISTEMA,
     messages: [
