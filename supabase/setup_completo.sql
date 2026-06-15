@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS public.schedules (
   conteudo JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Um cronograma por análise (idempotência atômica entre webhook e poller).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'schedules_analysis_id_unique'
+  ) THEN
+    ALTER TABLE public.schedules
+      ADD CONSTRAINT schedules_analysis_id_unique UNIQUE (analysis_id);
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.schedules TO authenticated;
 GRANT ALL ON public.schedules TO service_role;
 ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;

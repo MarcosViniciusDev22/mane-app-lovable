@@ -14,10 +14,10 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
 import { baixarFotoTempDataUrl, apagarFotoTemp } from "@/lib/fotos.server";
 
-// Sonnet responde em ~10-15s; 30s dá folga. 2 tentativas (pior caso 60s) cabem
-// no orçamento da função do Vercel — na prática a 1ª já resolve.
-const TIMEOUT_POR_TENTATIVA_MS = 30_000;
-const MAX_TENTATIVAS = 2;
+// Sonnet responde em ~10-15s. UMA tentativa com timeout generoso (40s) — sobra
+// tempo pra salvar dentro do orçamento de 60s da função (maxDuration). Se
+// estourar, cai no fallback (instantâneo), garantindo um estado final sempre.
+const TIMEOUT_IA_MS = 40_000;
 
 const SISTEMA = `Você é o especialista capilar do Maneapp. Analise as respostas do questionário e UMA foto do topo da cabeça (vista de cima) de um homem, e produza um cronograma capilar personalizado, fundamentado em tricologia.
 
@@ -144,7 +144,7 @@ async function chamarClaude(
 
   const body = {
     model: "claude-sonnet-4-6",
-    max_tokens: 4000,
+    max_tokens: 3000,
     system: SISTEMA,
     messages: [
       {
@@ -171,9 +171,9 @@ async function chamarClaude(
     ],
   };
 
-  // Timeout por tentativa para não prender a invocação do webhook.
+  // Timeout para não estourar o orçamento da função.
   const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), TIMEOUT_POR_TENTATIVA_MS);
+  const t = setTimeout(() => controller.abort(), TIMEOUT_IA_MS);
   let resp: Response;
   try {
     resp = await fetch("https://api.anthropic.com/v1/messages", {
@@ -252,7 +252,9 @@ export async function gerarCronograma(
   if (!analise.respostas_quiz)
     throw new Error("Questionário ainda não foi respondido.");
 
-  // 2. Idempotência: se já há cronograma, não refaz (webhook pode repetir).
+  // 2. Idempotência (com auto-cura): se já há cronograma, não refaz. Mas se o
+  //    status ficou preso em algo != 'pronto' (ex.: função morreu antes de
+  //    finalizar numa execução anterior), conserta para 'pronto' aqui.
   const { data: jaExiste } = await supabaseAdmin
     .from("schedules")
     .select("id")
@@ -260,7 +262,8 @@ export async function gerarCronograma(
     .limit(1)
     .maybeSingle();
   if (jaExiste) {
-    await apagarFotoTemp(analysisId); // garante limpeza
+    await marcarPronto(analysisId, null);
+    await apagarFotoTemp(analysisId);
     return { ok: true, usouFallback: false, jaExistia: true };
   }
 
@@ -272,26 +275,32 @@ export async function gerarCronograma(
 
   // 4. Lê a foto do bucket privado.
   const fotoTopo = await baixarFotoTempDataUrl(analysisId);
+  const quizLen = JSON.stringify(analise.respostas_quiz ?? {}).length;
+  console.log(
+    `[gerar-cronograma] iniciando analysis=${analysisId} temFoto=${!!fotoTopo} quizChars=${quizLen}`,
+  );
 
-  // 5. Tenta a IA com retry; cai no protocolo padrão se falhar (ou se não houver foto).
+  // 5. UMA tentativa da IA; cai no protocolo padrão se falhar ou faltar foto.
   let resultado: Record<string, unknown> | null = null;
   let usouFallback = false;
 
   if (fotoTopo) {
-    for (let tentativa = 0; tentativa < MAX_TENTATIVAS; tentativa++) {
-      try {
-        const texto = await chamarClaude(analise.respostas_quiz, fotoTopo);
-        const parsed = parseJsonSeguro(texto);
-        if (parsed) {
-          resultado = parsed;
-          break;
-        }
-      } catch (err) {
+    const t0 = Date.now();
+    try {
+      const texto = await chamarClaude(analise.respostas_quiz, fotoTopo);
+      const parsed = parseJsonSeguro(texto);
+      const ms = Date.now() - t0;
+      if (parsed) {
+        resultado = parsed;
+        console.log(`[gerar-cronograma] IA respondeu em ${ms}ms`);
+      } else {
         console.error(
-          `[gerar-cronograma] tentativa ${tentativa + 1} falhou:`,
-          err,
+          `[gerar-cronograma] IA respondeu mas JSON inválido (${ms}ms)`,
         );
       }
+    } catch (err) {
+      const ms = Date.now() - t0;
+      console.error(`[gerar-cronograma] IA falhou (${ms}ms):`, err);
     }
   } else {
     console.error(
@@ -305,25 +314,53 @@ export async function gerarCronograma(
     usouFallback = true;
   }
 
-  // 6. Persiste cronograma + análise. Status 'pronto' só aqui.
+  // 6. Persiste cronograma. UNIQUE(analysis_id) garante idempotência atômica:
+  //    se outra execução concorrente já inseriu, tratamos como "já gerado".
   const { error: errCron } = await supabaseAdmin.from("schedules").insert({
     user_id: analise.user_id,
     analysis_id: analysisId,
     conteudo: resultado as unknown as Json,
   });
-  if (errCron) throw errCron;
+  if (errCron) {
+    if (errCron.code === "23505") {
+      // Corrida: já existe. Garante 'pronto' e limpa a foto.
+      await marcarPronto(analysisId, null);
+      await apagarFotoTemp(analysisId);
+      console.log("[gerar-cronograma] concorrência: cronograma já existia");
+      return { ok: true, usouFallback: false, jaExistia: true };
+    }
+    throw errCron;
+  }
 
-  await supabaseAdmin
-    .from("analyses")
-    .update({
-      perfil_capilar: String(resultado.perfil_capilar ?? "").slice(0, 2000),
-      diagnostico: String(resultado.diagnostico ?? "").slice(0, 5000),
-      status: "pronto",
-    })
-    .eq("id", analysisId);
-
-  // 7. Apaga a foto imediatamente após processar.
+  // 7. Marca 'pronto' (estado final) e apaga a foto.
+  await marcarPronto(analysisId, resultado);
   await apagarFotoTemp(analysisId);
 
+  console.log(
+    `[gerar-cronograma] concluído analysis=${analysisId} (${usouFallback ? "fallback" : "IA"})`,
+  );
   return { ok: true, usouFallback };
+}
+
+/**
+ * Marca a análise como 'pronto'. Se `resultado` vier, também grava o resumo
+ * (perfil/diagnóstico). Usado tanto no caminho normal quanto na auto-cura.
+ */
+async function marcarPronto(
+  analysisId: string,
+  resultado: Record<string, unknown> | null,
+) {
+  const update: {
+    status: string;
+    perfil_capilar?: string;
+    diagnostico?: string;
+  } = { status: "pronto" };
+  if (resultado) {
+    update.perfil_capilar = String(resultado.perfil_capilar ?? "").slice(
+      0,
+      2000,
+    );
+    update.diagnostico = String(resultado.diagnostico ?? "").slice(0, 5000);
+  }
+  await supabaseAdmin.from("analyses").update(update).eq("id", analysisId);
 }

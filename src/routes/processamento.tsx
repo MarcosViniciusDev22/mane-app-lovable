@@ -29,7 +29,8 @@ function ProcessamentoPage() {
   const garantir = useServerFn(garantirCronograma);
   const [mensagemIdx, setMensagemIdx] = useState(0);
   const [demorando, setDemorando] = useState(false);
-  const garantiuRef = useRef(false);
+  const emVooRef = useRef(false);
+  const tentativasRef = useRef(0);
 
   // Poll do status da análise até ficar "pronto".
   const analiseQuery = useQuery({
@@ -42,6 +43,12 @@ function ProcessamentoPage() {
   });
 
   const analise = analiseQuery.data?.analysis;
+
+  // Mantém a análise atual acessível dentro do intervalo de recuperação.
+  const analiseRef = useRef(analise);
+  useEffect(() => {
+    analiseRef.current = analise;
+  }, [analise]);
 
   // Rotaciona mensagens.
   useEffect(() => {
@@ -64,22 +71,37 @@ function ProcessamentoPage() {
     }
   }, [analise?.status, navigate]);
 
-  // Rede de segurança: se já está pago mas ainda não pronto, garante a geração
-  // (caso o webhook tenha falhado). Só dispara uma vez; nunca antes de pago.
+  // Rede de segurança (laço de recuperação): enquanto estiver pago e ainda não
+  // pronto, re-dispara a geração a cada 10s (caso a geração do webhook tenha
+  // morrido). Guarda contra concorrência (emVoo) e tem teto de tentativas.
+  // Nunca dispara antes de pago. Cada chamada é um serverFn com orçamento próprio.
   useEffect(() => {
-    if (!analise || garantiuRef.current) return;
-    if (analise.pago && analise.status !== "pronto") {
-      garantiuRef.current = true;
-      garantir({ data: { analysisId: analise.id } })
-        .then(() => analiseQuery.refetch())
-        .catch((err) => {
-          // Não mostra erro ao cliente: o webhook ainda pode concluir.
-          console.error("[processamento] garantirCronograma falhou", err);
-          garantiuRef.current = false;
-        });
+    const MAX_TENTATIVAS = 5;
+    async function tentar() {
+      const a = analiseRef.current;
+      if (!a || !a.pago || a.status === "pronto") return;
+      if (emVooRef.current || tentativasRef.current >= MAX_TENTATIVAS) return;
+      emVooRef.current = true;
+      tentativasRef.current += 1;
+      try {
+        await garantir({ data: { analysisId: a.id } });
+        await analiseQuery.refetch();
+      } catch (err) {
+        // Não mostra erro ao cliente: o webhook/próxima tentativa ainda podem concluir.
+        console.error("[processamento] garantirCronograma falhou", err);
+      } finally {
+        emVooRef.current = false;
+      }
     }
+    // Primeira tentativa logo, depois a cada 10s.
+    const kick = window.setTimeout(tentar, 1500);
+    const id = window.setInterval(tentar, 10_000);
+    return () => {
+      window.clearTimeout(kick);
+      window.clearInterval(id);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [analise?.pago, analise?.status, analise?.id]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F8F5EF] text-[#2a1a1a] flex items-center justify-center px-6">
