@@ -31,14 +31,20 @@
 ### IA (geração do cronograma)
 - A IA roda em `analisarCabelo` (serverFn, pós-quiz) chamando `gerarConteudoIA`.
 - **Sempre** valide `pago` + `respostas_quiz` antes de chamar a IA (trava de custo).
-- **Mantenha o fallback** (`PROTOCOLO_PADRAO`): o cliente nunca pode ficar sem entrega.
+- **Sem fallback estático** (decisão do dono): `gerarConteudoIA` tenta a IA repetidamente dentro
+  de um orçamento de ~55s (cada tentativa usa o tempo restante até o `maxDuration: 60`). Se
+  esgotar sem JSON válido, **lança erro** — não reintroduza um `PROTOCOLO_PADRAO`/conteúdo genérico.
 - **Model ID e formato da API**: confirme na referência oficial. Histórico de bugs:
   - `output_config.format` (saída estruturada) é **válido na Anthropic**, mas exige header
-    `anthropic-beta: structured-outputs-2025-11-13`. Sem o header → **400** → fallback.
-    Hoje **não** usamos `output_config` (parse de JSON simples). Não readicione sem o header.
-  - `max_tokens` baixo trunca o JSON → inválido → fallback. Mantenha folga (atual: 8000).
-- Diagnóstico rápido de "veio fallback": olhe `analyses.perfil_capilar` = "Protocolo padrão seguro"
-  e os logs `[analise]` no Vercel (latência, erro da API).
+    `anthropic-beta: structured-outputs-2025-11-13`. Sem o header → **400**. Hoje **não** usamos
+    `output_config` (parse de JSON simples). Não readicione sem o header.
+  - `max_tokens` baixo trunca o JSON → inválido. Hoje está no teto do modelo (128000) — não reduza.
+  - **Latência do Opus x timeout**: a causa histórica de falha foi o timeout por tentativa (25s,
+    calibrado p/ Sonnet) ser menor que o tempo do Opus → aborto → falha. Agora cada tentativa usa
+    todo o tempo restante do orçamento. Se ainda estourar, ou suba o `maxDuration` (exige plano
+    Vercel que permita) ou troque o modelo por um mais rápido (ex.: Sonnet).
+- Diagnóstico rápido de falha: veja os logs `[analise]` no Vercel (latência, erro da API, nº de
+  tentativas). `analyses.status` fica em `quiz_concluido` quando a geração falha (não vira `pronto`).
 
 ### Fotos
 - A foto fica **só na memória** (`foto-store.ts`) — **nunca** persista em banco/Storage.

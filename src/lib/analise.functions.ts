@@ -47,12 +47,12 @@ export const analisarCabelo = createServerFn({ method: "POST" })
         .from("analyses")
         .update({ status: "pronto" })
         .eq("id", data.analysisId);
-      return { ok: true, usouFallback: false, jaExistia: true };
+      return { ok: true, jaExistia: true };
     }
 
-    // 3. Chama a IA (retry + fallback) com a foto recebida da memória.
+    // 3. Chama a IA (retry dentro do orçamento, sem fallback) com a foto da memória.
     const { gerarConteudoIA } = await import("@/lib/gerar-cronograma.server");
-    const { resultado, usouFallback } = await gerarConteudoIA(
+    const resultado = await gerarConteudoIA(
       analise.respostas_quiz,
       data.fotoTopo,
     );
@@ -75,5 +75,5 @@ export const analisarCabelo = createServerFn({ method: "POST" })
       })
       .eq("id", data.analysisId);
 
-    return { ok: true, usouFallback };
+    return { ok: true };
   });

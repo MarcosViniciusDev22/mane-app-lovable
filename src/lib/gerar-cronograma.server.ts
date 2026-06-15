@@ -5,10 +5,12 @@
 // .server.ts nunca vai para o bundle do cliente; mesmo assim é importado
 // dinamicamente dentro do serverFn, então a ANTHROPIC_API_KEY nunca vaza.
 
-// Sonnet responde em ~10-15s. 2 tentativas com 25s cada cabem no orçamento de
-// 60s da função; com saída estruturada a 1ª já costuma resolver.
-const TIMEOUT_IA_MS = 25_000;
-const MAX_TENTATIVAS = 2;
+// Orçamento total de geração: a função do Vercel tem maxDuration 60s; deixamos
+// folga (~5s) para os writes no banco depois da IA. Tentamos a IA repetidamente
+// dentro desse orçamento até conseguir um JSON válido — sem fallback estático.
+const ORCAMENTO_TOTAL_MS = 55_000;
+// Tempo mínimo que uma tentativa precisa para valer a pena começar.
+const TEMPO_MINIMO_TENTATIVA_MS = 8_000;
 
 const SISTEMA = `Você é o especialista capilar do Maneapp. Analise as respostas do questionário e UMA foto do topo da cabeça (vista de cima) de um homem, e produza um cronograma capilar personalizado, fundamentado em tricologia.
 
@@ -35,89 +37,6 @@ Responda APENAS com JSON válido, sem texto antes ou depois, nesta estrutura:
   "expectativa": ""
 }`;
 
-const PROTOCOLO_PADRAO = {
-  nome_cliente: "",
-  perfil_capilar: "Protocolo padrão seguro",
-  diagnostico:
-    "Seguimos com uma rotina equilibrada e segura que funciona para a maioria dos casos, montada a partir das suas respostas. É um ponto de partida sólido para a saúde do seu cabelo.",
-  objetivo_principal: "Equilíbrio e saúde geral do cabelo",
-  cronograma_semanal: [
-    {
-      dia: "Segunda",
-      tarefas: [
-        {
-          etapa: "Lavagem",
-          detalhe: "Shampoo suave + condicionador apenas nas pontas",
-        },
-      ],
-    },
-    {
-      dia: "Terça",
-      tarefas: [
-        { etapa: "Descanso", detalhe: "Apenas leave-in leve, sem lavar" },
-      ],
-    },
-    {
-      dia: "Quarta",
-      tarefas: [
-        {
-          etapa: "Lavagem",
-          detalhe:
-            "Shampoo suave + hidratação (deixe agir 5 min) + condicionador nas pontas",
-        },
-      ],
-    },
-    { dia: "Quinta", tarefas: [{ etapa: "Descanso", detalhe: "Sem lavar" }] },
-    {
-      dia: "Sexta",
-      tarefas: [
-        { etapa: "Lavagem", detalhe: "Shampoo + condicionador nas pontas" },
-      ],
-    },
-    { dia: "Sábado", tarefas: [{ etapa: "Descanso", detalhe: "Sem lavar" }] },
-    { dia: "Domingo", tarefas: [{ etapa: "Descanso", detalhe: "Sem lavar" }] },
-  ],
-  produtos_recomendados: [
-    {
-      tipo: "Shampoo",
-      premium: "Kérastase Bain Densité",
-      intermediario: "L'Oréal Elseve Reconstrução",
-      como_usar: "Massageie o couro cabeludo por 1 min, enxágue bem.",
-      link_afiliado: "",
-    },
-    {
-      tipo: "Condicionador",
-      premium: "Kérastase Ciment Anti-Usure",
-      intermediario: "Pantene Restauração",
-      como_usar: "Aplique do meio para as pontas, deixe 2 min e enxágue.",
-      link_afiliado: "",
-    },
-    {
-      tipo: "Hidratação",
-      premium: "Keune Care Vital Nutrition Mask",
-      intermediario: "Dove Reconstrução Completa",
-      como_usar: "Após o shampoo, aplique nas pontas e meios, deixe 5 min.",
-      link_afiliado: "",
-    },
-    {
-      tipo: "Leave-in",
-      premium: "Kérastase Nutritive 8H Magic Night",
-      intermediario: "Wella SP Luxe Oil",
-      como_usar: "Cabelo úmido, 1 a 2 gotas distribuídas com pente.",
-      link_afiliado: "",
-    },
-  ],
-  dicas_extras: [
-    "Beba água ao longo do dia.",
-    "Evite água muito quente na cabeça.",
-    "Durma com fronha de cetim para reduzir atrito.",
-  ],
-  aviso_queda:
-    "Se notar aumento de queda ou afinamento progressivo, procure um dermatologista. Cronograma não substitui acompanhamento médico.",
-  expectativa:
-    "Resultados visíveis em 4 a 8 semanas seguindo a rotina. Constância vale mais que intensidade.",
-};
-
 function extrairBase64(dataUrl: string): { media_type: string; data: string } {
   const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s);
   if (!m) return { media_type: "image/jpeg", data: dataUrl };
@@ -127,6 +46,7 @@ function extrairBase64(dataUrl: string): { media_type: string; data: string } {
 async function chamarClaude(
   respostasQuiz: unknown,
   fotoTopo: string,
+  timeoutMs: number,
 ): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY não configurada.");
@@ -135,8 +55,8 @@ async function chamarClaude(
 
   const body = {
     model: "claude-opus-4-8",
-    // Folga para o JSON completo não truncar (truncar = JSON inválido = fallback).
-    max_tokens: 8000,
+    // Teto máximo do modelo: o JSON do cronograma nunca trunca por falta de tokens.
+    max_tokens: 128000,
     system: SISTEMA,
     messages: [
       {
@@ -165,7 +85,7 @@ async function chamarClaude(
 
   // Timeout para não estourar o orçamento da função.
   const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), TIMEOUT_IA_MS);
+  const t = setTimeout(() => controller.abort(), timeoutMs);
   let resp: Response;
   try {
     resp = await fetch("https://api.anthropic.com/v1/messages", {
@@ -218,34 +138,42 @@ function parseJsonSeguro(texto: string): Record<string, unknown> | null {
   }
 }
 
-export type ConteudoGerado = {
-  resultado: Record<string, unknown>;
-  usouFallback: boolean;
-};
-
 /**
- * Chama a IA (com retry) e devolve o conteúdo do cronograma. Se a IA falhar em
- * todas as tentativas, devolve o PROTOCOLO_PADRAO (fallback) — sempre retorna
- * algo. Não toca no banco; quem salva é o chamador (analisarCabelo).
+ * Chama a IA repetidamente, dentro do orçamento total da função, até obter um
+ * JSON válido do cronograma. NÃO há fallback estático: se nenhuma tentativa der
+ * certo no tempo disponível, lança erro (o chamador propaga e a tela mostra
+ * "tentar novamente"). Os dados (respostas do quiz) já estão salvos no banco e
+ * são reaproveitados a cada tentativa. Não toca no banco; quem salva é o
+ * chamador (analisarCabelo).
  */
 export async function gerarConteudoIA(
   respostasQuiz: unknown,
   fotoTopo: string,
-): Promise<ConteudoGerado> {
-  for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
+): Promise<Record<string, unknown>> {
+  const prazoFinal = Date.now() + ORCAMENTO_TOTAL_MS;
+  let tentativa = 0;
+  let ultimoErro: unknown = null;
+
+  while (Date.now() < prazoFinal) {
+    const restante = prazoFinal - Date.now();
+    if (restante < TEMPO_MINIMO_TENTATIVA_MS) break;
+    tentativa++;
     const t0 = Date.now();
     try {
-      const texto = await chamarClaude(respostasQuiz, fotoTopo);
+      // Cada tentativa pode usar todo o tempo restante do orçamento.
+      const texto = await chamarClaude(respostasQuiz, fotoTopo, restante);
       const parsed = parseJsonSeguro(texto);
       const ms = Date.now() - t0;
       if (parsed) {
         console.log(
           `[analise] IA respondeu em ${ms}ms (tentativa ${tentativa})`,
         );
-        return { resultado: parsed, usouFallback: false };
+        return parsed;
       }
+      ultimoErro = new Error("JSON inválido da IA");
       console.error(`[analise] IA respondeu mas JSON inválido (${ms}ms)`);
     } catch (err) {
+      ultimoErro = err;
       const ms = Date.now() - t0;
       console.error(
         `[analise] IA falhou (${ms}ms, tentativa ${tentativa}):`,
@@ -253,6 +181,13 @@ export async function gerarConteudoIA(
       );
     }
   }
-  console.warn("[analise] usando PROTOCOLO_PADRAO (fallback)");
-  return { resultado: { ...PROTOCOLO_PADRAO }, usouFallback: true };
+
+  console.error(
+    `[analise] esgotou o orçamento sem JSON válido (${tentativa} tentativa(s))`,
+  );
+  throw new Error(
+    `Não foi possível gerar o cronograma após ${tentativa} tentativa(s): ${
+      ultimoErro instanceof Error ? ultimoErro.message : String(ultimoErro)
+    }`,
+  );
 }

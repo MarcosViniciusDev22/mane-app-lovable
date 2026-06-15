@@ -117,7 +117,7 @@ trigger de criação de perfil no signup. Detalhes em **DB_SCHEMA.md**.
 - **Mercado Pago** — `POST /checkout/preferences` (cria checkout, retorna `init_point`);
   `GET /v1/payments/{id}` (webhook valida). `notification_url` e `back_urls` montados a partir de
   `APP_URL`. Token: `MP_ACCESS_TOKEN` (produção `APP_USR-...`).
-- **Anthropic** — `POST /v1/messages`, modelo `claude-opus-4-8`, `max_tokens: 8000`, system
+- **Anthropic** — `POST /v1/messages`, modelo `claude-opus-4-8`, `max_tokens: 128000` (teto do modelo), system
   prompt + imagem (base64) + respostas do quiz. Token: `ANTHROPIC_API_KEY`. Sem `output_config`
   (foi removido — causava 400 sem header beta); resposta parseada como JSON.
 
@@ -143,7 +143,7 @@ sequenceDiagram
   App->>SF: analisarCabelo(analysisId, fotoTopo)
   SF->>DB: valida pago + respostas_quiz (RLS)
   SF->>AI: POST /v1/messages (system+foto+quiz)
-  AI-->>SF: JSON do cronograma (ou erro → fallback)
+  AI-->>SF: JSON do cronograma (ou erro após esgotar o orçamento)
   SF->>DB: insert schedules.conteudo; update analyses.status=pronto
   SF-->>App: ok
   App->>U: /app/cronograma
@@ -152,8 +152,10 @@ sequenceDiagram
 ## Serviços críticos
 - **Webhook do MP**: se não chega, `pago` nunca vira true → cliente preso. (Mitigado pelo poll
   do `?pagamento=sucesso` no quiz, que espera o webhook.)
-- **Chamada à IA** (`gerarConteudoIA`): se falha, cai no fallback (genérico). Ponto sensível —
-  histórico de regressões por modelo/parametros.
+- **Chamada à IA** (`gerarConteudoIA`): tenta a IA repetidamente dentro de um orçamento de
+  ~55s (cada tentativa usa o tempo restante) até obter um JSON válido. **Não há mais fallback
+  estático**: se esgotar o orçamento, lança erro e a tela mostra "tentar novamente". Ponto
+  sensível — a latência do Opus precisa caber no `maxDuration: 60` da função.
 - **Variáveis de ambiente** (ver abaixo): faltando qualquer uma, quebra pagamento/IA/auth.
 
 ## Dependências importantes
@@ -180,7 +182,9 @@ sequenceDiagram
 3. **Webhook só confirma pagamento**; IA disparada pelo app — reduz acoplamento com o tempo de
    resposta da IA e o timeout do webhook do MP.
 4. **`maxDuration: 60`** na função do Vercel — a geração da IA precisa de tempo.
-5. **Fallback estático garantido** — cliente nunca fica sem entrega (mesmo que genérica).
+5. **Sem fallback estático** — em vez de entregar um protocolo genérico quando a IA falha, a
+   geração tenta repetidamente dentro do orçamento da função e, se falhar, erra (o cliente
+   pode tentar de novo). Escolha do dono: priorizar cronograma personalizado real, não genérico.
 6. **`UNIQUE(analysis_id)` em schedules** — idempotência (1 cronograma por análise).
 7. **Login OTP por código (não magic link)** — funciona dentro do PWA (iOS), sem sair pro browser.
 

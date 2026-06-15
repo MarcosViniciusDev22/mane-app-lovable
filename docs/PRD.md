@@ -40,7 +40,8 @@ em PT-BR, pagamento via Mercado Pago, Pix/cartão).
 - Trava de acesso: quiz/foto só após `pago = true`.
 - Questionário (~16 perguntas) salvo em `analyses.respostas_quiz`.
 - Upload de **1 foto** (topo da cabeça), mantida **só na memória do navegador**.
-- Geração do cronograma por **IA (Claude/Anthropic)** com **retry + fallback** (protocolo padrão).
+- Geração do cronograma por **IA (Claude/Anthropic)** com **retry dentro do orçamento da função**
+  (sem fallback estático — se a IA falhar, o cliente vê erro e pode tentar de novo).
 - App PWA instalável: abas **Hoje**, **Cronograma**, **Produtos**, **Perfil**.
 - Tema claro/escuro; perfil com avatar local, edição de nome e logout.
 
@@ -63,7 +64,8 @@ quiz → /upload-fotos (1 foto, memória) → /processamento (IA) → /app/crono
 - **Pagamento antes do conteúdo**: quiz e foto só liberam com `pago = true`.
 - **Preço fixo no servidor**: R$ 19,90 definido em `pagamentos.functions.ts` (não confiável do cliente).
 - **IA só roda pago**: `analisarCabelo` valida `pago` + `respostas_quiz` antes de chamar a IA.
-- **Sempre entrega algo**: se a IA falhar, entra o **PROTOCOLO_PADRAO** (fallback estático).
+- **Sem fallback genérico**: a IA é tentada repetidamente dentro do orçamento (~55s); se falhar,
+  o cliente vê erro e pode tentar de novo (decisão do dono: só entregar cronograma real).
 - **1 cronograma por análise**: `UNIQUE(analysis_id)` em `schedules`.
 - **Foto efêmera**: nunca persistida (sem storage/tabela) — só trafega até a IA.
 - **Nunca prometer reverter calvície**: regra explícita no prompt do sistema da IA.
