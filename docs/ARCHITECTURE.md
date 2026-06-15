@@ -10,7 +10,7 @@
 - **Estilo/UI**: Tailwind CSS v4 + componentes shadcn/Radix (`src/components/ui`), ícones `lucide-react`.
 - **Backend (no mesmo app)**: Server Functions (`*.functions.ts`) e rotas de API (`src/routes/api`).
 - **Banco/Auth**: **Supabase** (Postgres + Auth + RLS). Sem Storage (fotos não persistem).
-- **IA**: **Anthropic Claude** via HTTP `POST /v1/messages` (modelo `claude-opus-4-5`).
+- **IA**: **Anthropic Claude** via HTTP `POST /v1/messages` (modelo `claude-opus-4-8`).
 - **Pagamento**: **Mercado Pago** Checkout Pro + webhook.
 - **Validação**: Zod. **Build/config**: `@lovable.dev/vite-tanstack-config` (envolve Nitro/plugins).
 - **Deploy**: **Vercel** (preset Nitro `vercel`, `maxDuration: 60` na função).
@@ -117,7 +117,7 @@ trigger de criação de perfil no signup. Detalhes em **DB_SCHEMA.md**.
 - **Mercado Pago** — `POST /checkout/preferences` (cria checkout, retorna `init_point`);
   `GET /v1/payments/{id}` (webhook valida). `notification_url` e `back_urls` montados a partir de
   `APP_URL`. Token: `MP_ACCESS_TOKEN` (produção `APP_USR-...`).
-- **Anthropic** — `POST /v1/messages`, modelo `claude-opus-4-5`, `max_tokens: 8000`, system
+- **Anthropic** — `POST /v1/messages`, modelo `claude-opus-4-8`, `max_tokens: 8000`, system
   prompt + imagem (base64) + respostas do quiz. Token: `ANTHROPIC_API_KEY`. Sem `output_config`
   (foi removido — causava 400 sem header beta); resposta parseada como JSON.
 

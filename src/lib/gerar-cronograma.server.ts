@@ -134,7 +134,7 @@ async function chamarClaude(
   const topo = extrairBase64(fotoTopo);
 
   const body = {
-    model: "claude-opus-4-5",
+    model: "claude-opus-4-8",
     // Folga para o JSON completo não truncar (truncar = JSON inválido = fallback).
     max_tokens: 8000,
     system: SISTEMA,
