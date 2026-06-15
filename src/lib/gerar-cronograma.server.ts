@@ -133,6 +133,78 @@ function extrairBase64(dataUrl: string): { media_type: string; data: string } {
   return { media_type: m[1], data: m[2] };
 }
 
+// Schema da saída estruturada: a API GARANTE um JSON válido nesta forma,
+// eliminando o ponto de falha de "parsear texto livre". additionalProperties:false
+// e todos os campos em required (exigência da saída estruturada).
+const CRONOGRAMA_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    nome_cliente: { type: "string" },
+    perfil_capilar: { type: "string" },
+    diagnostico: { type: "string" },
+    objetivo_principal: { type: "string" },
+    cronograma_semanal: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          dia: { type: "string" },
+          tarefas: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                etapa: { type: "string" },
+                detalhe: { type: "string" },
+              },
+              required: ["etapa", "detalhe"],
+            },
+          },
+        },
+        required: ["dia", "tarefas"],
+      },
+    },
+    produtos_recomendados: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          tipo: { type: "string" },
+          premium: { type: "string" },
+          intermediario: { type: "string" },
+          como_usar: { type: "string" },
+          link_afiliado: { type: "string" },
+        },
+        required: [
+          "tipo",
+          "premium",
+          "intermediario",
+          "como_usar",
+          "link_afiliado",
+        ],
+      },
+    },
+    dicas_extras: { type: "array", items: { type: "string" } },
+    aviso_queda: { type: "string" },
+    expectativa: { type: "string" },
+  },
+  required: [
+    "nome_cliente",
+    "perfil_capilar",
+    "diagnostico",
+    "objetivo_principal",
+    "cronograma_semanal",
+    "produtos_recomendados",
+    "dicas_extras",
+    "aviso_queda",
+    "expectativa",
+  ],
+};
+
 async function chamarClaude(
   respostasQuiz: unknown,
   fotoTopo: string,
@@ -144,7 +216,12 @@ async function chamarClaude(
 
   const body = {
     model: "claude-sonnet-4-6",
-    max_tokens: 3000,
+    // Folga para o JSON completo não truncar (truncar = JSON inválido = fallback).
+    max_tokens: 8000,
+    // Saída estruturada: a API força o JSON a obedecer o schema.
+    output_config: {
+      format: { type: "json_schema", schema: CRONOGRAMA_SCHEMA },
+    },
     system: SISTEMA,
     messages: [
       {
