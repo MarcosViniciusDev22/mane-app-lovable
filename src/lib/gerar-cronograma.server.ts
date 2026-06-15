@@ -1,23 +1,14 @@
-// Núcleo da geração do cronograma (server-only).
-// Chamável tanto pelo webhook do Mercado Pago (service role, sem Bearer)
-// quanto pela rede de segurança garantirCronograma.
+// Módulo PURO de IA (server-only): recebe respostas do quiz + foto (base64) e
+// devolve o conteúdo do cronograma. Não toca no banco nem em storage — quem
+// orquestra (valida pago, salva) é analisarCabelo em analise.functions.ts.
 //
-// Regras críticas:
-// - SÓ roda se a análise estiver paga (pago=true) — trava de custo da IA.
-// - Idempotente: se já existe schedule para a análise, não refaz.
-// - Sempre entrega algo: com retry da IA e, em último caso, PROTOCOLO_PADRAO.
-// - Apaga a foto temporária assim que termina.
-//
-// .server.ts nunca vai para o bundle do cliente, então o import de
-// client.server no topo é seguro.
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import type { Json } from "@/integrations/supabase/types";
-import { baixarFotoTempDataUrl, apagarFotoTemp } from "@/lib/fotos.server";
+// .server.ts nunca vai para o bundle do cliente; mesmo assim é importado
+// dinamicamente dentro do serverFn, então a ANTHROPIC_API_KEY nunca vaza.
 
-// Sonnet responde em ~10-15s. UMA tentativa com timeout generoso (40s) — sobra
-// tempo pra salvar dentro do orçamento de 60s da função (maxDuration). Se
-// estourar, cai no fallback (instantâneo), garantindo um estado final sempre.
-const TIMEOUT_IA_MS = 40_000;
+// Sonnet responde em ~10-15s. 2 tentativas com 25s cada cabem no orçamento de
+// 60s da função; com saída estruturada a 1ª já costuma resolver.
+const TIMEOUT_IA_MS = 25_000;
+const MAX_TENTATIVAS = 2;
 
 const SISTEMA = `Você é o especialista capilar do Maneapp. Analise as respostas do questionário e UMA foto do topo da cabeça (vista de cima) de um homem, e produza um cronograma capilar personalizado, fundamentado em tricologia.
 
@@ -303,141 +294,41 @@ function parseJsonSeguro(texto: string): Record<string, unknown> | null {
   }
 }
 
-export type ResultadoGeracao = {
-  ok: true;
+export type ConteudoGerado = {
+  resultado: Record<string, unknown>;
   usouFallback: boolean;
-  jaExistia?: boolean;
 };
 
 /**
- * Gera (ou garante) o cronograma de uma análise PAGA. Idempotente e seguro.
- * Usa apenas o supabaseAdmin (service role) — pode ser chamada sem sessão de usuário.
+ * Chama a IA (com retry) e devolve o conteúdo do cronograma. Se a IA falhar em
+ * todas as tentativas, devolve o PROTOCOLO_PADRAO (fallback) — sempre retorna
+ * algo. Não toca no banco; quem salva é o chamador (analisarCabelo).
  */
-export async function gerarCronograma(
-  analysisId: string,
-): Promise<ResultadoGeracao> {
-  // 1. Carrega a análise. Trava de custo: só roda se estiver paga.
-  const { data: analise, error } = await supabaseAdmin
-    .from("analyses")
-    .select("id, user_id, pago, respostas_quiz")
-    .eq("id", analysisId)
-    .maybeSingle();
-  if (error) throw error;
-  if (!analise) throw new Error("Análise não encontrada.");
-  if (!analise.pago)
-    throw new Error("Pagamento não confirmado — IA não será chamada.");
-  if (!analise.respostas_quiz)
-    throw new Error("Questionário ainda não foi respondido.");
-
-  // 2. Idempotência (com auto-cura): se já há cronograma, não refaz. Mas se o
-  //    status ficou preso em algo != 'pronto' (ex.: função morreu antes de
-  //    finalizar numa execução anterior), conserta para 'pronto' aqui.
-  const { data: jaExiste } = await supabaseAdmin
-    .from("schedules")
-    .select("id")
-    .eq("analysis_id", analysisId)
-    .limit(1)
-    .maybeSingle();
-  if (jaExiste) {
-    await marcarPronto(analysisId, null);
-    await apagarFotoTemp(analysisId);
-    return { ok: true, usouFallback: false, jaExistia: true };
-  }
-
-  // 3. Marca processando (caso ainda não esteja).
-  await supabaseAdmin
-    .from("analyses")
-    .update({ status: "processando" })
-    .eq("id", analysisId);
-
-  // 4. Lê a foto do bucket privado.
-  const fotoTopo = await baixarFotoTempDataUrl(analysisId);
-  const quizLen = JSON.stringify(analise.respostas_quiz ?? {}).length;
-  console.log(
-    `[gerar-cronograma] iniciando analysis=${analysisId} temFoto=${!!fotoTopo} quizChars=${quizLen}`,
-  );
-
-  // 5. UMA tentativa da IA; cai no protocolo padrão se falhar ou faltar foto.
-  let resultado: Record<string, unknown> | null = null;
-  let usouFallback = false;
-
-  if (fotoTopo) {
+export async function gerarConteudoIA(
+  respostasQuiz: unknown,
+  fotoTopo: string,
+): Promise<ConteudoGerado> {
+  for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
     const t0 = Date.now();
     try {
-      const texto = await chamarClaude(analise.respostas_quiz, fotoTopo);
+      const texto = await chamarClaude(respostasQuiz, fotoTopo);
       const parsed = parseJsonSeguro(texto);
       const ms = Date.now() - t0;
       if (parsed) {
-        resultado = parsed;
-        console.log(`[gerar-cronograma] IA respondeu em ${ms}ms`);
-      } else {
-        console.error(
-          `[gerar-cronograma] IA respondeu mas JSON inválido (${ms}ms)`,
+        console.log(
+          `[analise] IA respondeu em ${ms}ms (tentativa ${tentativa})`,
         );
+        return { resultado: parsed, usouFallback: false };
       }
+      console.error(`[analise] IA respondeu mas JSON inválido (${ms}ms)`);
     } catch (err) {
       const ms = Date.now() - t0;
-      console.error(`[gerar-cronograma] IA falhou (${ms}ms):`, err);
+      console.error(
+        `[analise] IA falhou (${ms}ms, tentativa ${tentativa}):`,
+        err,
+      );
     }
-  } else {
-    console.error(
-      "[gerar-cronograma] foto não encontrada no storage para",
-      analysisId,
-    );
   }
-
-  if (!resultado) {
-    resultado = { ...PROTOCOLO_PADRAO };
-    usouFallback = true;
-  }
-
-  // 6. Persiste cronograma. UNIQUE(analysis_id) garante idempotência atômica:
-  //    se outra execução concorrente já inseriu, tratamos como "já gerado".
-  const { error: errCron } = await supabaseAdmin.from("schedules").insert({
-    user_id: analise.user_id,
-    analysis_id: analysisId,
-    conteudo: resultado as unknown as Json,
-  });
-  if (errCron) {
-    if (errCron.code === "23505") {
-      // Corrida: já existe. Garante 'pronto' e limpa a foto.
-      await marcarPronto(analysisId, null);
-      await apagarFotoTemp(analysisId);
-      console.log("[gerar-cronograma] concorrência: cronograma já existia");
-      return { ok: true, usouFallback: false, jaExistia: true };
-    }
-    throw errCron;
-  }
-
-  // 7. Marca 'pronto' (estado final) e apaga a foto.
-  await marcarPronto(analysisId, resultado);
-  await apagarFotoTemp(analysisId);
-
-  console.log(
-    `[gerar-cronograma] concluído analysis=${analysisId} (${usouFallback ? "fallback" : "IA"})`,
-  );
-  return { ok: true, usouFallback };
-}
-
-/**
- * Marca a análise como 'pronto'. Se `resultado` vier, também grava o resumo
- * (perfil/diagnóstico). Usado tanto no caminho normal quanto na auto-cura.
- */
-async function marcarPronto(
-  analysisId: string,
-  resultado: Record<string, unknown> | null,
-) {
-  const update: {
-    status: string;
-    perfil_capilar?: string;
-    diagnostico?: string;
-  } = { status: "pronto" };
-  if (resultado) {
-    update.perfil_capilar = String(resultado.perfil_capilar ?? "").slice(
-      0,
-      2000,
-    );
-    update.diagnostico = String(resultado.diagnostico ?? "").slice(0, 5000);
-  }
-  await supabaseAdmin.from("analyses").update(update).eq("id", analysisId);
+  console.warn("[analise] usando PROTOCOLO_PADRAO (fallback)");
+  return { resultado: { ...PROTOCOLO_PADRAO }, usouFallback: true };
 }

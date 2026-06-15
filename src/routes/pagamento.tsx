@@ -58,7 +58,8 @@ function PagamentoPage() {
       : null,
   );
 
-  // Gate: precisa estar logado, com quiz concluído e foto enviada.
+  // Gate: precisa estar logado. O pagamento é o 1º passo (antes do quiz).
+  // Se já pagou, segue direto para o questionário.
   useEffect(() => {
     if (analiseQuery.isLoading) return;
     const a = analiseQuery.data?.analysis;
@@ -67,16 +68,7 @@ function PagamentoPage() {
       return;
     }
     if (a.pago) {
-      // Já pago — segue para o resultado.
-      navigate({ to: "/processamento" });
-      return;
-    }
-    if (!a.respostas_quiz) {
       navigate({ to: "/quiz" });
-      return;
-    }
-    if (!a.foto_uploaded_at) {
-      navigate({ to: "/upload-fotos" });
       return;
     }
     setPermitido(true);
@@ -110,16 +102,16 @@ function PagamentoPage() {
     <main className="min-h-screen bg-background text-foreground flex items-start justify-center px-5 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-2 text-sm text-primary">
-          <Check className="h-4 w-4" />
-          Diagnóstico concluído
+          <Lock className="h-4 w-4" />
+          Acesso completo
         </div>
 
         <h1 className="font-serif text-3xl text-primary mb-2">
-          Seu diagnóstico está pronto
+          Seu cronograma capilar personalizado
         </h1>
         <p className="text-sm text-muted-foreground mb-6">
-          Já analisamos suas respostas e sua foto. Desbloqueie agora seu
-          cronograma capilar personalizado completo.
+          Com o pagamento único você libera o diagnóstico, responde o
+          questionário, manda 1 foto e recebe seu cronograma na hora.
         </p>
 
         <div className="rounded-xl border border-border bg-card p-5 mb-6">
@@ -161,7 +153,7 @@ function PagamentoPage() {
           ) : (
             <>
               <Lock className="h-4 w-4" />
-              Desbloquear meu cronograma — R$ 19,90
+              Pagar e começar — R$ 19,90
             </>
           )}
         </button>

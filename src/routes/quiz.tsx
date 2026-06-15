@@ -1,8 +1,13 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { z } from "zod";
 import { getMinhaAnalise, salvarRespostasQuiz } from "@/lib/quiz.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +15,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
+const searchSchema = z.object({
+  // Vem do back_url do Mercado Pago após o pagamento.
+  pagamento: z.enum(["sucesso", "pendente"]).optional(),
+});
+
 export const Route = createFileRoute("/quiz")({
+  validateSearch: searchSchema,
   head: () => ({
     meta: [
       { title: "Diagnóstico Capilar — Maneapp" },
@@ -268,19 +279,29 @@ type Respostas = Record<string, string | string[]>;
 
 function QuizPage() {
   const navigate = useNavigate();
+  const search = useSearch({ from: "/quiz" });
   const fetchAnalise = useServerFn(getMinhaAnalise);
   const salvar = useServerFn(salvarRespostasQuiz);
+
+  const voltandoDoPagamento = search.pagamento === "sucesso";
 
   const analiseQuery = useQuery({
     queryKey: ["minha-analise"],
     queryFn: () => fetchAnalise(),
     retry: false,
+    // Voltou do Mercado Pago: enquanto o webhook não confirma pago, faz poll.
+    refetchInterval: (q) => {
+      const a = q.state.data?.analysis;
+      if (!voltandoDoPagamento || a?.pago) return false;
+      return 3000;
+    },
   });
 
   const [permitido, setPermitido] = useState(false);
 
-  // Gate: o quiz vem antes do pagamento. Só exige estar logado com uma análise
-  // em aberto. Sem isso (não logado / sem análise) -> volta para /comecar.
+  // Gate: o quiz só abre com pagamento confirmado. Sem pago -> /pagamento.
+  // Exceção: voltando do checkout (?pagamento=sucesso), espera o webhook
+  // confirmar (poll acima) em vez de redirecionar.
   useEffect(() => {
     if (analiseQuery.isLoading) return;
     if (analiseQuery.isError) {
@@ -292,11 +313,17 @@ function QuizPage() {
       navigate({ to: "/comecar" as never });
       return;
     }
+    if (!a.pago) {
+      if (voltandoDoPagamento) return; // aguardando confirmação do webhook
+      navigate({ to: "/pagamento" });
+      return;
+    }
     setPermitido(true);
   }, [
     analiseQuery.isLoading,
     analiseQuery.isError,
     analiseQuery.data,
+    voltandoDoPagamento,
     navigate,
   ]);
 
@@ -389,9 +416,16 @@ function QuizPage() {
   }
 
   if (analiseQuery.isLoading || !permitido) {
+    const aguardando = voltandoDoPagamento && !permitido;
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        {aguardando && (
+          <p className="max-w-xs text-sm text-muted-foreground">
+            Confirmando seu pagamento… pode levar alguns segundos. Não feche
+            esta tela.
+          </p>
+        )}
       </div>
     );
   }

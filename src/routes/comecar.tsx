@@ -48,7 +48,7 @@ function ComecarPage() {
       if (error) throw error;
       await supabase.auth.getUser();
       queryClient.removeQueries({ queryKey: ["minha-analise"] });
-      navigate({ to: "/quiz" });
+      navigate({ to: "/pagamento" });
     } catch (err) {
       const message =
         err instanceof Error
@@ -74,9 +74,9 @@ function ComecarPage() {
           Vamos montar seu cronograma
         </h1>
         <p className="text-sm text-muted-foreground mb-8">
-          Comece agora: responda o diagnóstico e mande 1 foto. No fim, você vê o
-          que preparamos pra você. Só paga se quiser desbloquear o cronograma
-          completo.
+          Crie sua conta para começar. Em seguida você libera o acesso, responde
+          o diagnóstico e manda 1 foto — e recebe seu cronograma capilar
+          personalizado.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -148,8 +148,7 @@ function ComecarPage() {
           </button>
 
           <p className="text-xs text-muted-foreground text-center pt-2">
-            Sem cobrança agora. Você só paga R$ 19,90 no fim, se quiser o
-            cronograma.
+            Pagamento único de R$ 19,90, via Pix ou cartão. Acesso na hora.
           </p>
         </form>
 

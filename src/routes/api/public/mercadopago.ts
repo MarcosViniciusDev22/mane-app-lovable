@@ -105,15 +105,6 @@ export const Route = createFileRoute("/api/public/mercadopago")({
           return new Response("Webhook indisponível", { status: 503 });
         }
 
-        // Limpeza oportunista de fotos órfãs (checkouts abandonados >30 min).
-        // Não depende de cron; roda em todo POST do webhook.
-        try {
-          const { varrerFotosOrfas } = await import("@/lib/fotos.server");
-          await varrerFotosOrfas();
-        } catch (err) {
-          console.error("[mp-webhook] varredura de fotos falhou", err);
-        }
-
         const mpPaymentId = await extractPaymentId(request);
         if (!mpPaymentId) {
           // Notificação irrelevante (não é de pagamento) — confirma para não retornar.
@@ -198,25 +189,12 @@ export const Route = createFileRoute("/api/public/mercadopago")({
 
         const mapped = mapStatus(mpPayment.status);
 
-        // Idempotência: se já está aprovado e a nova notificação também é aprovado,
-        // não reescrevemos o pagamento. Mas AINDA garantimos a entrega — se uma
-        // tentativa anterior de gerar o cronograma falhou (e o MP está repetindo),
-        // geramos agora. gerarCronograma é idempotente: se já existe, não refaz.
+        // Idempotência: se já está aprovado e a nova notificação também é
+        // aprovado, nada a fazer (o pagamento já foi confirmado).
         if (
           paymentRow.status === mapped.internal &&
           mapped.internal === "aprovado"
         ) {
-          try {
-            const { gerarCronograma } =
-              await import("@/lib/gerar-cronograma.server");
-            await gerarCronograma(paymentRow.analysis_id);
-          } catch (genErr) {
-            console.error(
-              "[mp-webhook] falha ao garantir cronograma (retry)",
-              genErr,
-            );
-            return new Response("Geração pendente", { status: 503 });
-          }
           return new Response(JSON.stringify({ ok: true, unchanged: true }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
@@ -239,12 +217,13 @@ export const Route = createFileRoute("/api/public/mercadopago")({
           return new Response("Erro interno", { status: 503 });
         }
 
-        // 3) Atualiza analyses.pago / status conforme resultado.
+        // 3) Atualiza analyses.pago / status. O webhook só CONFIRMA o pagamento;
+        //    a IA roda depois, no app (quiz → foto → processamento).
         const analysisUpdate: { pago: boolean; status?: string } = {
           pago: mapped.pago,
         };
         if (mapped.internal === "aprovado") {
-          analysisUpdate.status = "processando";
+          analysisUpdate.status = "aguardando_questionario";
         } else if (mapped.internal === "recusado") {
           analysisUpdate.status = "aguardando_pagamento";
         }
@@ -257,33 +236,6 @@ export const Route = createFileRoute("/api/public/mercadopago")({
         if (updAnalErr) {
           console.error("[mp-webhook] erro ao atualizar analysis", updAnalErr);
           return new Response("Erro interno", { status: 503 });
-        }
-
-        // Pagamento aprovado → dispara a geração do cronograma AQUI (única vez
-        // que a IA é chamada, sempre depois de pago=true). Tem retry + fallback
-        // e é idempotente, então o cliente nunca paga sem receber, mesmo se
-        // fechar o navegador.
-        if (mapped.internal === "aprovado") {
-          try {
-            const { gerarCronograma } =
-              await import("@/lib/gerar-cronograma.server");
-            const res = await gerarCronograma(paymentRow.analysis_id);
-            console.log(
-              "[mp-webhook] cronograma gerado",
-              paymentRow.analysis_id,
-              res.jaExistia
-                ? "(já existia)"
-                : res.usouFallback
-                  ? "(fallback)"
-                  : "(IA)",
-            );
-          } catch (genErr) {
-            // pago já está gravado. Devolve 503 para o MP repetir; a geração é
-            // idempotente e a tela de processamento também tenta como rede de
-            // segurança. Assim a entrega não se perde.
-            console.error("[mp-webhook] falha ao gerar cronograma", genErr);
-            return new Response("Geração pendente", { status: 503 });
-          }
         }
 
         console.log(

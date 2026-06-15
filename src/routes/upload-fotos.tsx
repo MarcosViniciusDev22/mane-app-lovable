@@ -1,11 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, Loader2, ShieldCheck } from "lucide-react";
 import { getMinhaAnalise } from "@/lib/quiz.functions";
-import { salvarFotoTemp } from "@/lib/fotos.functions";
-import { processarImagem } from "@/lib/foto-store";
+import { processarImagem, setFoto } from "@/lib/foto-store";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/upload-fotos")({
@@ -14,8 +12,7 @@ export const Route = createFileRoute("/upload-fotos")({
       { title: "Envie sua foto — Maneapp" },
       {
         name: "description",
-        content:
-          "Envie 1 foto do topo da cabeça para o seu diagnóstico capilar.",
+        content: "Envie 1 foto do topo da cabeça para a sua análise capilar.",
       },
     ],
   }),
@@ -30,7 +27,6 @@ const ORIENTACOES = [
 
 function UploadFotosPage() {
   const navigate = useNavigate();
-  const enviarFoto = useServerFn(salvarFotoTemp);
   const analiseQuery = useQuery({
     queryKey: ["minha-analise"],
     queryFn: () => getMinhaAnalise(),
@@ -39,16 +35,15 @@ function UploadFotosPage() {
   const [permitido, setPermitido] = useState(false);
   const [imagem, setImagem] = useState<string | null>(null);
   const [processando, setProcessando] = useState(false);
-  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Gate: o upload vem antes do pagamento. Exige estar logado com quiz concluído.
+  // Gate: precisa estar pago E com quiz concluído.
   useEffect(() => {
     if (analiseQuery.isLoading) return;
     const a = analiseQuery.data?.analysis;
-    if (!a) {
-      navigate({ to: "/comecar" as never });
+    if (!a || !a.pago) {
+      navigate({ to: "/pagamento" });
       return;
     }
     if (!a.respostas_quiz) {
@@ -79,24 +74,12 @@ function UploadFotosPage() {
     setImagem(null);
   }
 
-  async function continuar() {
+  function continuar() {
     const a = analiseQuery.data?.analysis;
     if (!a || !imagem) return;
-    setErro(null);
-    setEnviando(true);
-    try {
-      // Sobe a foto para o armazenamento privado (sobrevive à ida ao pagamento).
-      await enviarFoto({ data: { analysisId: a.id, fotoTopo: imagem } });
-      navigate({ to: "/pagamento" });
-    } catch (err) {
-      console.error(err);
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Não consegui enviar a foto. Tente de novo.";
-      setErro(msg);
-      setEnviando(false);
-    }
+    // Guarda a foto só na memória; vai direto para a IA na tela seguinte.
+    setFoto({ analysisId: a.id, topo: imagem, criadoEm: Date.now() });
+    navigate({ to: "/processamento" });
   }
 
   if (analiseQuery.isLoading || !permitido) {
@@ -164,7 +147,6 @@ function UploadFotosPage() {
                 <Button
                   variant="ghost"
                   onClick={refazer}
-                  disabled={enviando}
                   className="text-[#8B1A1A] hover:bg-[#8B1A1A]/10"
                 >
                   Refazer
@@ -205,12 +187,12 @@ function UploadFotosPage() {
 
         {erro && <p className="mt-3 text-sm text-[#8B1A1A]">{erro}</p>}
 
-        {/* Aviso de privacidade — honesto sobre o armazenamento temporário. */}
+        {/* Aviso de privacidade — foto só na memória, nunca armazenada. */}
         <div className="mt-6 flex items-start gap-2 rounded-lg bg-[#8B1A1A]/5 p-3 text-xs text-[#2a1a1a]/75">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#8B1A1A]" />
           <span>
-            Sua foto é guardada de forma privada só durante a análise e apagada
-            logo depois. Nunca fica salva nem é compartilhada.
+            Sua foto é usada apenas para a análise e não é armazenada em nenhum
+            momento.
           </span>
         </div>
 
@@ -218,17 +200,10 @@ function UploadFotosPage() {
         <div className="mt-8">
           <Button
             onClick={continuar}
-            disabled={!imagem || enviando}
+            disabled={!imagem}
             className="h-12 w-full bg-[#8B1A1A] text-[#F8F5EF] hover:bg-[#6f1414]"
           >
-            {enviando ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Enviando…
-              </>
-            ) : (
-              "Ver meu diagnóstico"
-            )}
+            Gerar meu cronograma
           </Button>
         </div>
       </div>

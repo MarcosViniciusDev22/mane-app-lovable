@@ -38,20 +38,17 @@ export const criarPagamento = createServerFn({ method: "POST" })
     }
 
     // 1) Acha a análise atual do usuário (mais recente em aberto).
+    //    O pagamento é o 1º passo: não exige quiz/foto ainda.
     const { data: analise, error: errAnalise } = await supabase
       .from("analyses")
-      .select("id, pago, respostas_quiz, foto_uploaded_at")
+      .select("id, pago")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (errAnalise) throw errAnalise;
-    if (!analise) throw new Error("Comece pelo diagnóstico antes de pagar.");
+    if (!analise) throw new Error("Crie sua conta antes de pagar.");
     if (analise.pago) throw new Error("Esta análise já está paga.");
-    if (!analise.respostas_quiz)
-      throw new Error("Responda o questionário antes de pagar.");
-    if (!analise.foto_uploaded_at)
-      throw new Error("Envie sua foto antes de pagar.");
 
     // 2) Dados do pagador (do perfil criado no início da jornada).
     const { data: perfil } = await supabase
@@ -101,8 +98,9 @@ export const criarPagamento = createServerFn({ method: "POST" })
         installments: 12,
       },
       back_urls: {
-        success: `${baseUrl}/processamento?pagamento=sucesso&payment_id=${payment.id}`,
-        pending: `${baseUrl}/processamento?pagamento=pendente&payment_id=${payment.id}`,
+        // Após pagar, volta para o quiz (que espera o webhook confirmar pago).
+        success: `${baseUrl}/quiz?pagamento=sucesso&payment_id=${payment.id}`,
+        pending: `${baseUrl}/quiz?pagamento=pendente&payment_id=${payment.id}`,
         failure: `${baseUrl}/pagamento?status=falha&payment_id=${payment.id}`,
       },
       // Webhook amarrado ao mesmo domínio (APP_URL). Garante que a notificação

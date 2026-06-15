@@ -1,6 +1,26 @@
-// Compressão de imagem no client antes do upload.
-// (A foto não trafega mais em memória — vai para o storage privado via
-// salvarFotoTemp, pois precisa sobreviver à ida ao Mercado Pago.)
+// Armazenamento em memória (módulo) da foto enviada.
+// A foto NUNCA é persistida em banco ou storage — só trafega da tela de upload
+// até a função de análise (IA) e é descartada. Some em reload.
+
+export type FotoAnalise = {
+  topo: string; // base64 data URL
+  analysisId: string;
+  criadoEm: number;
+};
+
+let memoria: FotoAnalise | null = null;
+
+export function setFoto(f: FotoAnalise) {
+  memoria = f;
+}
+
+export function getFoto(): FotoAnalise | null {
+  return memoria;
+}
+
+export function limparFoto() {
+  memoria = null;
+}
 
 /**
  * Redimensiona e comprime uma imagem no client.
