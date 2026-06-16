@@ -6,14 +6,54 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ClipboardList, Loader2 } from "lucide-react";
 import { z } from "zod";
 import { getMinhaAnalise, salvarRespostasQuiz } from "@/lib/quiz.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { ImagemQuiz } from "@/components/imagem-quiz";
 import { cn } from "@/lib/utils";
+
+// Imagens do questionário — arquivos locais em public/quiz-img/.
+// Coloque os arquivos com estes nomes em public/quiz-img/ que aparecem sozinhos.
+// Enquanto o arquivo não existir, o slot mostra um placeholder reservando o espaço.
+// (pasta separada de /quiz porque /quiz é uma rota do app)
+const IMG = {
+  formato: {
+    liso: "/quiz-img/formato-liso.png",
+    ondulado: "/quiz-img/formato-ondulado.png",
+    cacheado: "/quiz-img/formato-cacheado.png",
+    crespo: "/quiz-img/formato-crespo.png",
+  },
+  espessura: {
+    finos: "/quiz-img/espessura-finos.png",
+    medios: "/quiz-img/espessura-medios.png",
+    grossos: "/quiz-img/espessura-grossos.png",
+    nao_sei: "", // sem imagem — mostra placeholder
+  },
+  comprimento: {
+    maquina: "/quiz-img/comprimento-maquina.png",
+    curto: "/quiz-img/comprimento-curto.png",
+    medio: "/quiz-img/comprimento-medio.png",
+    longo: "/quiz-img/comprimento-longo.png",
+  },
+  couro: {
+    oleoso_raiz: "/quiz-img/couro-oleoso-raiz.png",
+    normal: "/quiz-img/couro-normal.png",
+    seco_pontas: "/quiz-img/couro-seco-pontas.png",
+    misto: "/quiz-img/couro-misto.png",
+  },
+  sinais: {
+    frizz: "/quiz-img/sinais-frizz.png",
+    pontas_ressecadas: "/quiz-img/sinais-pontas-ressecadas.png",
+    sem_brilho: "/quiz-img/sinais-sem-brilho.png",
+    embaraca: "/quiz-img/sinais-embaraca.png",
+    muito_volume: "/quiz-img/sinais-muito-volume.png",
+    pouco_volume: "/quiz-img/sinais-pouco-volume.png",
+  },
+};
 
 const searchSchema = z.object({
   // Vem do back_url do Mercado Pago após o pagamento.
@@ -35,7 +75,7 @@ export const Route = createFileRoute("/quiz")({
   component: QuizPage,
 });
 
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; img?: string; desc?: string };
 type Question =
   | {
       id: string;
@@ -52,6 +92,7 @@ type Question =
       tipo: "unica";
       pergunta: string;
       opcoes: Option[];
+      layout?: "grid";
     }
   | {
       id: string;
@@ -60,6 +101,7 @@ type Question =
       pergunta: string;
       opcoes: Option[];
       permiteNenhum?: boolean;
+      layout?: "grid";
     };
 
 const QUESTIONS: Question[] = [
@@ -89,11 +131,12 @@ const QUESTIONS: Question[] = [
     bloco: "Tipo de cabelo",
     tipo: "unica",
     pergunta: "Qual o formato natural do seu cabelo?",
+    layout: "grid",
     opcoes: [
-      { value: "liso", label: "Liso" },
-      { value: "ondulado", label: "Ondulado" },
-      { value: "cacheado", label: "Cacheado" },
-      { value: "crespo", label: "Crespo" },
+      { value: "liso", label: "Liso", img: IMG.formato.liso },
+      { value: "ondulado", label: "Ondulado", img: IMG.formato.ondulado },
+      { value: "cacheado", label: "Cacheado", img: IMG.formato.cacheado },
+      { value: "crespo", label: "Crespo", img: IMG.formato.crespo },
     ],
   },
   {
@@ -101,11 +144,32 @@ const QUESTIONS: Question[] = [
     bloco: "Tipo de cabelo",
     tipo: "unica",
     pergunta: "Qual a espessura dos seus fios?",
+    layout: "grid",
     opcoes: [
-      { value: "finos", label: "Finos" },
-      { value: "medios", label: "Médios" },
-      { value: "grossos", label: "Grossos" },
-      { value: "nao_sei", label: "Não sei dizer" },
+      {
+        value: "finos",
+        label: "Finos",
+        img: IMG.espessura.finos,
+        desc: "Fios com pouco volume, que murcham com facilidade",
+      },
+      {
+        value: "medios",
+        label: "Médios",
+        img: IMG.espessura.medios,
+        desc: "Equilíbrio entre volume e leveza",
+      },
+      {
+        value: "grossos",
+        label: "Grossos",
+        img: IMG.espessura.grossos,
+        desc: "Fios com muito volume e resistência",
+      },
+      {
+        value: "nao_sei",
+        label: "Não sei dizer",
+        img: IMG.espessura.nao_sei,
+        desc: "Tudo bem, nossa análise vai ajudar",
+      },
     ],
   },
   {
@@ -113,11 +177,16 @@ const QUESTIONS: Question[] = [
     bloco: "Tipo de cabelo",
     tipo: "unica",
     pergunta: "Qual o comprimento hoje?",
+    layout: "grid",
     opcoes: [
-      { value: "maquina", label: "Bem curto / máquina" },
-      { value: "curto", label: "Curto" },
-      { value: "medio", label: "Médio" },
-      { value: "longo", label: "Longo" },
+      {
+        value: "maquina",
+        label: "Bem curto / máquina",
+        img: IMG.comprimento.maquina,
+      },
+      { value: "curto", label: "Curto", img: IMG.comprimento.curto },
+      { value: "medio", label: "Médio", img: IMG.comprimento.medio },
+      { value: "longo", label: "Longo", img: IMG.comprimento.longo },
     ],
   },
   {
@@ -125,11 +194,32 @@ const QUESTIONS: Question[] = [
     bloco: "O problema",
     tipo: "unica",
     pergunta: "Como o cabelo e couro ficam no fim do dia?",
+    layout: "grid",
     opcoes: [
-      { value: "oleoso_raiz", label: "Oleoso na raiz" },
-      { value: "normal", label: "Normal" },
-      { value: "seco_pontas", label: "Ressecado nas pontas" },
-      { value: "misto", label: "Oleoso na raiz e seco nas pontas" },
+      {
+        value: "oleoso_raiz",
+        label: "Oleoso na raiz",
+        img: IMG.couro.oleoso_raiz,
+        desc: "Cabelo fica pesado e grudento rápido, mesmo lavando com frequência",
+      },
+      {
+        value: "normal",
+        label: "Normal",
+        img: IMG.couro.normal,
+        desc: "Couro cabeludo equilibrado, sem oleosidade excessiva",
+      },
+      {
+        value: "seco_pontas",
+        label: "Ressecado nas pontas",
+        img: IMG.couro.seco_pontas,
+        desc: "Pontas secas e quebradiças, couro sem excesso",
+      },
+      {
+        value: "misto",
+        label: "Oleoso na raiz e seco nas pontas",
+        img: IMG.couro.misto,
+        desc: "Combinação comum em cabelos que precisam de equilíbrio",
+      },
     ],
   },
   {
@@ -175,13 +265,22 @@ const QUESTIONS: Question[] = [
     tipo: "multipla",
     pergunta: "Quais sinais você nota no cabelo?",
     permiteNenhum: true,
+    layout: "grid",
     opcoes: [
-      { value: "frizz", label: "Frizz" },
-      { value: "pontas_ressecadas", label: "Pontas ressecadas" },
-      { value: "sem_brilho", label: "Falta de brilho" },
-      { value: "embaraca", label: "Embaraça fácil" },
-      { value: "muito_volume", label: "Volume demais" },
-      { value: "pouco_volume", label: "Volume de menos" },
+      { value: "frizz", label: "Frizz", img: IMG.sinais.frizz },
+      {
+        value: "pontas_ressecadas",
+        label: "Pontas ressecadas",
+        img: IMG.sinais.pontas_ressecadas,
+      },
+      { value: "sem_brilho", label: "Falta de brilho", img: IMG.sinais.sem_brilho },
+      { value: "embaraca", label: "Embaraça fácil", img: IMG.sinais.embaraca },
+      { value: "muito_volume", label: "Volume demais", img: IMG.sinais.muito_volume },
+      {
+        value: "pouco_volume",
+        label: "Volume de menos",
+        img: IMG.sinais.pouco_volume,
+      },
       { value: "nenhum", label: "Nenhum desses" },
     ],
   },
@@ -257,12 +356,36 @@ const QUESTIONS: Question[] = [
     tipo: "unica",
     pergunta: "Qual é o seu principal objetivo?",
     opcoes: [
-      { value: "oleosidade", label: "Controlar oleosidade" },
-      { value: "queda", label: "Reduzir queda" },
-      { value: "hidratar", label: "Hidratar e acabar com o ressecamento" },
-      { value: "frizz", label: "Domar o frizz" },
-      { value: "crescer", label: "Crescer mais forte" },
-      { value: "saude_geral", label: "Saúde geral" },
+      {
+        value: "oleosidade",
+        label: "Controlar oleosidade",
+        desc: "Reduzir o excesso de sebo sem ressecar",
+      },
+      {
+        value: "queda",
+        label: "Reduzir queda",
+        desc: "Fortalecer os fios e estimular o crescimento",
+      },
+      {
+        value: "hidratar",
+        label: "Hidratar e acabar com o ressecamento",
+        desc: "Devolver maciez e elasticidade ao fio",
+      },
+      {
+        value: "frizz",
+        label: "Domar o frizz",
+        desc: "Selar a cutícula e eliminar o volume indesejado",
+      },
+      {
+        value: "crescer",
+        label: "Crescer mais forte",
+        desc: "Cronograma focado em saúde do couro cabeludo",
+      },
+      {
+        value: "saude_geral",
+        label: "Saúde geral",
+        desc: "Rotina completa de manutenção e equilíbrio capilar",
+      },
     ],
   },
   {
@@ -327,6 +450,7 @@ function QuizPage() {
     navigate,
   ]);
 
+  const [intro, setIntro] = useState(true);
   const [step, setStep] = useState(0);
   const [respostas, setRespostas] = useState<Respostas>({});
   const [salvando, setSalvando] = useState(false);
@@ -409,7 +533,7 @@ function QuizPage() {
 
   function voltar() {
     if (step === 0) {
-      navigate({ to: "/" });
+      setIntro(true);
       return;
     }
     setStep((s) => s - 1);
@@ -428,6 +552,10 @@ function QuizPage() {
         )}
       </div>
     );
+  }
+
+  if (intro) {
+    return <IntroQuiz onComecar={() => setIntro(false)} />;
   }
 
   return (
@@ -478,7 +606,61 @@ function QuizPage() {
               />
             ))}
 
-          {q.tipo === "unica" && (
+          {q.tipo === "unica" && q.layout === "grid" && (
+            <div className="grid grid-cols-2 gap-3">
+              {q.opcoes.map((op) => {
+                const selected = valorAtual === op.value;
+                return (
+                  <button
+                    key={op.value}
+                    type="button"
+                    onClick={() => setValor(op.value)}
+                    className={cn(
+                      "overflow-hidden rounded-lg border text-left transition-colors",
+                      selected
+                        ? "border-primary ring-1 ring-primary"
+                        : "border-border hover:border-gold/60",
+                    )}
+                  >
+                    <ImagemQuiz
+                      src={op.img}
+                      alt={op.label}
+                      className="h-32 w-full"
+                    />
+                    <span
+                      className={cn(
+                        "block px-3 py-2.5",
+                        selected ? "bg-primary/5" : "bg-card",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "block text-sm font-medium",
+                          selected ? "text-primary" : "text-foreground",
+                        )}
+                      >
+                        {op.label}
+                      </span>
+                      {op.desc && (
+                        <span
+                          className={cn(
+                            "mt-0.5 block text-xs",
+                            selected
+                              ? "text-primary/80"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {op.desc}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {q.tipo === "unica" && q.layout !== "grid" && (
             <div className="flex flex-col gap-3">
               {q.opcoes.map((op) => {
                 const selected = valorAtual === op.value;
@@ -488,13 +670,25 @@ function QuizPage() {
                     type="button"
                     onClick={() => setValor(op.value)}
                     className={cn(
-                      "w-full rounded-md border px-5 py-4 text-left text-base transition-colors",
+                      "w-full rounded-md border px-5 py-4 text-left transition-colors",
                       selected
                         ? "border-primary bg-primary/5 text-primary"
                         : "border-border bg-card text-foreground hover:border-gold/60",
                     )}
                   >
-                    {op.label}
+                    <span className="block text-base">{op.label}</span>
+                    {op.desc && (
+                      <span
+                        className={cn(
+                          "mt-0.5 block text-xs",
+                          selected
+                            ? "text-primary/80"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {op.desc}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -506,36 +700,88 @@ function QuizPage() {
               <p className="text-xs text-muted-foreground">
                 Selecione todas as que se aplicam.
               </p>
-              {q.opcoes.map((op) => {
-                const arr = Array.isArray(valorAtual) ? valorAtual : [];
-                const selected = arr.includes(op.value);
-                return (
-                  <button
-                    key={op.value}
-                    type="button"
-                    onClick={() => toggleMultipla(op.value)}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-md border px-5 py-4 text-left text-base transition-colors",
-                      selected
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "border-border bg-card text-foreground hover:border-gold/60",
-                    )}
-                  >
-                    <span>{op.label}</span>
-                    <span
+
+              {q.layout === "grid" ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {q.opcoes.map((op) => {
+                    const arr = Array.isArray(valorAtual) ? valorAtual : [];
+                    const selected = arr.includes(op.value);
+                    return (
+                      <button
+                        key={op.value}
+                        type="button"
+                        onClick={() => toggleMultipla(op.value)}
+                        className={cn(
+                          "overflow-hidden rounded-lg border text-left transition-colors",
+                          selected
+                            ? "border-primary ring-1 ring-primary"
+                            : "border-border hover:border-gold/60",
+                        )}
+                      >
+                        {op.img && (
+                          <ImagemQuiz
+                            src={op.img}
+                            alt={op.label}
+                            className="h-32 w-full"
+                          />
+                        )}
+                        <span
+                          className={cn(
+                            "flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium",
+                            selected
+                              ? "bg-primary/5 text-primary"
+                              : "bg-card text-foreground",
+                          )}
+                        >
+                          <span>{op.label}</span>
+                          <span
+                            className={cn(
+                              "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border",
+                              selected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border",
+                            )}
+                            aria-hidden
+                          >
+                            {selected ? "✓" : ""}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                q.opcoes.map((op) => {
+                  const arr = Array.isArray(valorAtual) ? valorAtual : [];
+                  const selected = arr.includes(op.value);
+                  return (
+                    <button
+                      key={op.value}
+                      type="button"
+                      onClick={() => toggleMultipla(op.value)}
                       className={cn(
-                        "ml-3 inline-flex h-5 w-5 items-center justify-center rounded-sm border",
+                        "flex w-full items-center justify-between rounded-md border px-5 py-4 text-left text-base transition-colors",
                         selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border",
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "border-border bg-card text-foreground hover:border-gold/60",
                       )}
-                      aria-hidden
                     >
-                      {selected ? "✓" : ""}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span>{op.label}</span>
+                      <span
+                        className={cn(
+                          "ml-3 inline-flex h-5 w-5 items-center justify-center rounded-sm border",
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border",
+                        )}
+                        aria-hidden
+                      >
+                        {selected ? "✓" : ""}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           )}
         </div>
@@ -570,6 +816,44 @@ function QuizPage() {
           )}
         </Button>
       </footer>
+    </div>
+  );
+}
+
+function IntroQuiz({ onComecar }: { onComecar: () => void }) {
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center bg-background px-6 py-10">
+      <div className="rounded-2xl border border-border bg-card p-7 shadow-sm">
+        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+          <ClipboardList className="h-6 w-6 text-primary" />
+        </div>
+
+        <h1 className="font-serif text-3xl leading-tight text-primary">
+          Seu cronograma começa aqui
+        </h1>
+
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          Este questionário foi criado para entender o seu cabelo de verdade —
+          não de forma genérica, mas com base no seu tipo, rotina e objetivos
+          específicos.
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Leva menos de 5 minutos e cada resposta importa. Quanto mais cuidado
+          você tiver ao responder, mais preciso e eficaz será o seu cronograma
+          personalizado.
+        </p>
+
+        <div className="mt-6 rounded-xl border border-gold/40 bg-gold/5 px-4 py-3.5">
+          <p className="text-sm font-medium text-foreground">
+            Responda com calma, no seu ambiente normal. O resultado depende de
+            você.
+          </p>
+        </div>
+      </div>
+
+      <Button onClick={onComecar} className="mt-6 h-12 w-full text-base">
+        Começar questionário <ArrowRight className="h-4 w-4" />
+      </Button>
     </div>
   );
 }

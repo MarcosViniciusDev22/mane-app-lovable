@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as UploadFotosRouteImport } from './routes/upload-fotos'
+import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as ProcessamentoRouteImport } from './routes/processamento'
 import { Route as PagamentoRouteImport } from './routes/pagamento'
+import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as CronogramaRouteImport } from './routes/cronograma'
 import { Route as ComecarRouteImport } from './routes/comecar'
@@ -29,6 +31,11 @@ const UploadFotosRoute = UploadFotosRouteImport.update({
   path: '/upload-fotos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+  id: '/redefinir-senha',
+  path: '/redefinir-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
@@ -42,6 +49,11 @@ const ProcessamentoRoute = ProcessamentoRouteImport.update({
 const PagamentoRoute = PagamentoRouteImport.update({
   id: '/pagamento',
   path: '/pagamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsqueciSenhaRoute = EsqueciSenhaRouteImport.update({
+  id: '/esqueci-senha',
+  path: '/esqueci-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrarRoute = EntrarRouteImport.update({
@@ -101,9 +113,11 @@ export interface FileRoutesByFullPath {
   '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
   '/entrar': typeof EntrarRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/upload-fotos': typeof UploadFotosRoute
   '/app/cronograma': typeof AppCronogramaRoute
   '/app/perfil': typeof AppPerfilRoute
@@ -116,9 +130,11 @@ export interface FileRoutesByTo {
   '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
   '/entrar': typeof EntrarRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/upload-fotos': typeof UploadFotosRoute
   '/app/cronograma': typeof AppCronogramaRoute
   '/app/perfil': typeof AppPerfilRoute
@@ -133,9 +149,11 @@ export interface FileRoutesById {
   '/comecar': typeof ComecarRoute
   '/cronograma': typeof CronogramaRoute
   '/entrar': typeof EntrarRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/pagamento': typeof PagamentoRoute
   '/processamento': typeof ProcessamentoRoute
   '/quiz': typeof QuizRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/upload-fotos': typeof UploadFotosRoute
   '/app/cronograma': typeof AppCronogramaRoute
   '/app/perfil': typeof AppPerfilRoute
@@ -151,9 +169,11 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/cronograma'
     | '/entrar'
+    | '/esqueci-senha'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
+    | '/redefinir-senha'
     | '/upload-fotos'
     | '/app/cronograma'
     | '/app/perfil'
@@ -166,9 +186,11 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/cronograma'
     | '/entrar'
+    | '/esqueci-senha'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
+    | '/redefinir-senha'
     | '/upload-fotos'
     | '/app/cronograma'
     | '/app/perfil'
@@ -182,9 +204,11 @@ export interface FileRouteTypes {
     | '/comecar'
     | '/cronograma'
     | '/entrar'
+    | '/esqueci-senha'
     | '/pagamento'
     | '/processamento'
     | '/quiz'
+    | '/redefinir-senha'
     | '/upload-fotos'
     | '/app/cronograma'
     | '/app/perfil'
@@ -199,9 +223,11 @@ export interface RootRouteChildren {
   ComecarRoute: typeof ComecarRoute
   CronogramaRoute: typeof CronogramaRoute
   EntrarRoute: typeof EntrarRoute
+  EsqueciSenhaRoute: typeof EsqueciSenhaRoute
   PagamentoRoute: typeof PagamentoRoute
   ProcessamentoRoute: typeof ProcessamentoRoute
   QuizRoute: typeof QuizRoute
+  RedefinirSenhaRoute: typeof RedefinirSenhaRoute
   UploadFotosRoute: typeof UploadFotosRoute
   ApiPublicMercadopagoRoute: typeof ApiPublicMercadopagoRoute
 }
@@ -213,6 +239,13 @@ declare module '@tanstack/react-router' {
       path: '/upload-fotos'
       fullPath: '/upload-fotos'
       preLoaderRoute: typeof UploadFotosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redefinir-senha': {
+      id: '/redefinir-senha'
+      path: '/redefinir-senha'
+      fullPath: '/redefinir-senha'
+      preLoaderRoute: typeof RedefinirSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quiz': {
@@ -234,6 +267,13 @@ declare module '@tanstack/react-router' {
       path: '/pagamento'
       fullPath: '/pagamento'
       preLoaderRoute: typeof PagamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/esqueci-senha': {
+      id: '/esqueci-senha'
+      path: '/esqueci-senha'
+      fullPath: '/esqueci-senha'
+      preLoaderRoute: typeof EsqueciSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrar': {
@@ -331,9 +371,11 @@ const rootRouteChildren: RootRouteChildren = {
   ComecarRoute: ComecarRoute,
   CronogramaRoute: CronogramaRoute,
   EntrarRoute: EntrarRoute,
+  EsqueciSenhaRoute: EsqueciSenhaRoute,
   PagamentoRoute: PagamentoRoute,
   ProcessamentoRoute: ProcessamentoRoute,
   QuizRoute: QuizRoute,
+  RedefinirSenhaRoute: RedefinirSenhaRoute,
   UploadFotosRoute: UploadFotosRoute,
   ApiPublicMercadopagoRoute: ApiPublicMercadopagoRoute,
 }

@@ -163,3 +163,38 @@ export const criarPagamento = createServerFn({ method: "POST" })
       init_point: mpData.init_point,
     };
   });
+
+/**
+ * SOMENTE DEV: libera o pagamento da análise atual sem passar pelo Mercado
+ * Pago. Bloqueado em produção (NODE_ENV === "production"). Existe porque o
+ * webhook do MP não alcança o localhost — então marcamos pago=true à mão para
+ * testar o fluxo quiz → foto → cronograma localmente.
+ */
+export const liberarPagamentoDev = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Indisponível.");
+    }
+    const { supabase, userId } = context;
+
+    const { data: analise, error } = await supabase
+      .from("analyses")
+      .select("id, pago")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!analise) throw new Error("Crie sua conta antes de liberar.");
+
+    if (!analise.pago) {
+      const { error: upErr } = await supabase
+        .from("analyses")
+        .update({ pago: true, status: "aguardando_questionario" })
+        .eq("id", analise.id);
+      if (upErr) throw upErr;
+    }
+
+    return { ok: true };
+  });

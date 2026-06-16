@@ -1,39 +1,29 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 /**
- * Início da jornada (antes do quiz).
+ * Cadastro (antes do funil).
  *
- * No fluxo invertido, o cliente entra no quiz/fotos ANTES de pagar — e tudo
- * isso exige um usuário autenticado. Então coletamos nome/email/WhatsApp logo
- * no começo, criamos/achamos a conta e devolvemos uma credencial temporária
- * para o client logar (mesmo padrão usado no app). Captura o lead mesmo se ele
- * abandonar antes de pagar.
+ * O cliente cria a conta com email + senha próprios. Criamos o usuário JÁ
+ * confirmado (email_confirm) para manter o fluxo sem etapa de verificação por
+ * email — em seguida o client faz signInWithPassword com a mesma senha.
  *
- * NÃO marca nada como pago. O pagamento só acontece depois, na tela de
- * desbloqueio, e é o webhook que vira pago=true.
+ * NÃO marca nada como pago. O pagamento acontece depois (tela de pagamento),
+ * e é o webhook que vira pago=true. A criação/limpeza da jornada fica em
+ * garantirNovaJornada (autenticada), chamada após o login.
  */
-const inputSchema = z.object({
-  nome: z.string().trim().min(2, "Nome muito curto").max(120),
+const cadastroSchema = z.object({
   email: z.string().trim().email("Email inválido").max(255).toLowerCase(),
-  whatsapp: z
+  password: z
     .string()
-    .trim()
-    .min(8, "WhatsApp inválido")
-    .max(20)
-    .regex(/^[0-9+\-\s()]+$/, "WhatsApp contém caracteres inválidos"),
+    .min(8, "A senha precisa ter ao menos 8 caracteres")
+    .max(72),
 });
-
-function gerarSenhaAleatoria(): string {
-  // Senha aleatória de uso único, trafegada via HTTPS e usada só para o login.
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 export const iniciarJornada = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => {
-    const result = inputSchema.safeParse(input);
+    const result = cadastroSchema.safeParse(input);
     if (!result.success) {
       const msg = result.error.issues.map((i) => i.message).join(" • ");
       throw new Error(msg || "Dados inválidos");
@@ -44,50 +34,64 @@ export const iniciarJornada = createServerFn({ method: "POST" })
     const { supabaseAdmin } =
       await import("@/integrations/supabase/client.server");
 
-    // 1) Acha ou cria o usuário.
+    // Procura um usuário com esse email.
     const { data: existing, error: listErr } =
       await supabaseAdmin.auth.admin.listUsers();
     if (listErr) throw listErr;
-    let userId = existing.users.find(
+    const existente = existing.users.find(
       (u: { email?: string | null }) => u.email?.toLowerCase() === data.email,
-    )?.id as string | undefined;
-
-    if (!userId) {
-      const { data: created, error: createErr } =
-        await supabaseAdmin.auth.admin.createUser({
-          email: data.email,
-          email_confirm: true,
-          user_metadata: { nome: data.nome, whatsapp: data.whatsapp },
-        });
-      if (createErr) throw createErr;
-      if (!created.user) throw new Error("Falha ao criar usuário");
-      userId = created.user.id;
-    }
-
-    // 2) Garante o perfil.
-    await supabaseAdmin.from("profiles").upsert(
-      {
-        id: userId,
-        nome: data.nome,
-        email: data.email,
-        whatsapp: data.whatsapp,
-      },
-      { onConflict: "id" },
     );
 
-    // 3) Reaproveita uma análise não-paga em aberto ou cria uma nova.
-    const { data: emAberto } = await supabaseAdmin
+    if (!existente) {
+      // Novo cliente: cria a conta já confirmada (sem verificação por email).
+      const { error: createErr } = await supabaseAdmin.auth.admin.createUser({
+        email: data.email,
+        password: data.password,
+        email_confirm: true,
+      });
+      if (createErr) throw createErr;
+    }
+    // Se já existe, NÃO alteramos a senha (segurança). O client tentará logar
+    // com a senha digitada; se estiver errada, a tela orienta a recuperar.
+
+    return { email: data.email };
+  });
+
+/**
+ * Inicia uma nova jornada para o usuário AUTENTICADO. Ponto único de "começar
+ * (ou recomeçar) o cronograma": apaga o cronograma anterior e garante uma
+ * análise em aberto para o funil (pagamento → quiz → fotos → processamento).
+ *
+ * Chamado no cadastro (logo após o login) e no botão "Refazer meu cronograma".
+ */
+export const garantirNovaJornada = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+
+    // 1) Refazer: apaga os cronogramas (schedules) anteriores do usuário. A IA
+    //    nunca lê schedules antigos — isso só limpa o cronograma já gerado para
+    //    que a nova jornada comece do zero. analyses/payments ficam preservados.
+    const { error: delErr } = await supabase
+      .from("schedules")
+      .delete()
+      .eq("user_id", userId);
+    if (delErr) throw delErr;
+
+    // 2) Reaproveita uma análise não-paga em aberto ou cria uma nova.
+    const { data: emAberto, error: selErr } = await supabase
       .from("analyses")
       .select("id, pago, status")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (selErr) throw selErr;
 
     const precisaNova =
       !emAberto || emAberto.pago || emAberto.status === "pronto";
     if (precisaNova) {
-      const { error: insErr } = await supabaseAdmin.from("analyses").insert({
+      const { error: insErr } = await supabase.from("analyses").insert({
         user_id: userId,
         status: "aguardando_questionario",
         pago: false,
@@ -95,16 +99,5 @@ export const iniciarJornada = createServerFn({ method: "POST" })
       if (insErr) throw insErr;
     }
 
-    // 4) Define senha temporária e devolve para o client logar via password.
-    const password = gerarSenhaAleatoria();
-    const { error: pwErr } = await supabaseAdmin.auth.admin.updateUserById(
-      userId,
-      {
-        password,
-        email_confirm: true,
-      },
-    );
-    if (pwErr) throw pwErr;
-
-    return { email: data.email, password };
+    return { ok: true };
   });

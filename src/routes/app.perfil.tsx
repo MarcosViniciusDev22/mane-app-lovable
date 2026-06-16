@@ -1,4 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -10,8 +12,11 @@ import {
   Share,
   Plus,
   LogOut,
+  RotateCcw,
+  Loader2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { garantirNovaJornada } from "@/lib/jornada.functions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -62,6 +67,10 @@ function redimensionar(file: File, max = 256): Promise<string> {
 
 function PerfilTab() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const novaJornada = useServerFn(garantirNovaJornada);
+  const [refazendo, setRefazendo] = useState(false);
+  const [confirmarRefazer, setConfirmarRefazer] = useState(false);
   const [nome, setNome] = useState("Usuário");
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
@@ -126,6 +135,20 @@ function PerfilTab() {
       // ignora
     }
     navigate({ to: "/entrar" as never });
+  }
+
+  async function refazer() {
+    setRefazendo(true);
+    try {
+      // Apaga o cronograma anterior e abre uma nova jornada (volta ao funil).
+      await novaJornada();
+      queryClient.removeQueries({ queryKey: ["minha-analise"] });
+      queryClient.removeQueries({ queryKey: ["meu-cronograma"] });
+      navigate({ to: "/pagamento" });
+    } catch {
+      setRefazendo(false);
+      setConfirmarRefazer(false);
+    }
   }
 
   async function salvarNome() {
@@ -253,6 +276,37 @@ function PerfilTab() {
         >
           <Linha icon={MessageCircle} label="Falar no WhatsApp" />
         </a>
+
+        {/* Refazer cronograma */}
+        <Dialog open={confirmarRefazer} onOpenChange={setConfirmarRefazer}>
+          <DialogTrigger asChild>
+            <button type="button" className="w-full">
+              <Linha icon={RotateCcw} label="Refazer meu cronograma" />
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Refazer cronograma</DialogTitle>
+              <DialogDescription>
+                Isso apaga seu cronograma atual e começa um novo diagnóstico (com
+                novo pagamento). Suas respostas e foto serão refeitas. Quer
+                continuar?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button onClick={refazer} disabled={refazendo}>
+                {refazendo ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Preparando…
+                  </>
+                ) : (
+                  "Refazer cronograma"
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Sair da conta */}
         <button type="button" onClick={sair} className="w-full">

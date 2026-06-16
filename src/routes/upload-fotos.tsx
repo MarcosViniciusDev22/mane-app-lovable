@@ -5,6 +5,7 @@ import { Camera, Check, Loader2, ShieldCheck } from "lucide-react";
 import { getMinhaAnalise } from "@/lib/quiz.functions";
 import { processarImagem, setFoto } from "@/lib/foto-store";
 import { Button } from "@/components/ui/button";
+import { ImagemQuiz } from "@/components/imagem-quiz";
 
 export const Route = createFileRoute("/upload-fotos")({
   head: () => ({
@@ -128,6 +129,19 @@ function UploadFotosPage() {
               </li>
             ))}
           </ul>
+        </div>
+
+        {/* Exemplo de como tirar a foto */}
+        <div className="mt-6">
+          <ImagemQuiz
+            src="/quiz-img/exemplo-foto.jpg"
+            alt="Exemplo de foto do topo da cabeça"
+            className="h-[180px] w-full"
+          />
+          <p className="mt-2 text-center text-xs text-[#2a1a1a]/60">
+            Exemplo: câmera apontada diretamente para o topo da cabeça, em luz
+            natural
+          </p>
         </div>
 
         {/* Pré-visualização ou área de upload */}
