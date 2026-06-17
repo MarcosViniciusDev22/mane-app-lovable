@@ -4,12 +4,12 @@ import {
   useSearch,
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Check, Loader2, Lock } from "lucide-react";
 import { z } from "zod";
 
-import { criarPagamento, liberarPagamentoDev } from "@/lib/pagamentos.functions";
+import { criarPagamento } from "@/lib/pagamentos.functions";
 import { getMinhaAnalise } from "@/lib/quiz.functions";
 import { Button } from "@/components/ui/button";
 
@@ -43,9 +43,7 @@ const ENTREGAVEIS = [
 function PagamentoPage() {
   const search = useSearch({ from: "/pagamento" });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const criar = useServerFn(criarPagamento);
-  const liberarDev = useServerFn(liberarPagamentoDev);
 
   const analiseQuery = useQuery({
     queryKey: ["minha-analise"],
@@ -87,22 +85,6 @@ function PagamentoPage() {
         err instanceof Error
           ? err.message
           : "Não foi possível iniciar o pagamento.";
-      setErro(message);
-      setLoading(false);
-    }
-  }
-
-  // SOMENTE DEV: pula o Mercado Pago e segue direto para o quiz.
-  async function pularDev() {
-    setErro(null);
-    setLoading(true);
-    try {
-      await liberarDev();
-      await queryClient.invalidateQueries({ queryKey: ["minha-analise"] });
-      navigate({ to: "/quiz" });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Não foi possível liberar.";
       setErro(message);
       setLoading(false);
     }
@@ -179,17 +161,6 @@ function PagamentoPage() {
         <p className="text-xs text-muted-foreground text-center pt-3">
           Pagamento seguro via Pix ou cartão, processado pelo Mercado Pago.
         </p>
-
-        {import.meta.env.DEV && (
-          <button
-            type="button"
-            onClick={pularDev}
-            disabled={loading}
-            className="mt-4 w-full rounded-md border border-dashed border-amber-500/60 bg-amber-500/5 py-2.5 text-xs font-medium text-amber-600 hover:bg-amber-500/10 transition disabled:opacity-60"
-          >
-            🔧 Liberar pagamento (dev) — pular para o quiz
-          </button>
-        )}
       </div>
     </main>
   );

@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { ImagemQuiz } from "@/components/imagem-quiz";
 import { cn } from "@/lib/utils";
+import { tocarSelecao, tocarAvanco } from "@/lib/sounds";
 
 // Imagens do questionário — arquivos locais em public/quiz-img/.
 // Coloque os arquivos com estes nomes em public/quiz-img/ que aparecem sozinhos.
@@ -31,7 +32,7 @@ const IMG = {
     finos: "/quiz-img/espessura-finos.png",
     medios: "/quiz-img/espessura-medios.png",
     grossos: "/quiz-img/espessura-grossos.png",
-    nao_sei: "", // sem imagem — mostra placeholder
+    nao_sei: "/quiz-img/espessura-nao-sei.svg",
   },
   comprimento: {
     maquina: "/quiz-img/comprimento-maquina.png",
@@ -491,6 +492,7 @@ function QuizPage() {
   }
 
   function toggleMultipla(value: string) {
+    tocarSelecao();
     const atual = Array.isArray(valorAtual) ? valorAtual : [];
     const isNenhum =
       q.tipo === "multipla" && q.permiteNenhum && value === "nenhum";
@@ -507,6 +509,7 @@ function QuizPage() {
 
   async function avancar() {
     if (!podeAvancar) return;
+    tocarAvanco();
     if (step < total - 1) {
       setStep((s) => s + 1);
       return;
@@ -614,7 +617,10 @@ function QuizPage() {
                   <button
                     key={op.value}
                     type="button"
-                    onClick={() => setValor(op.value)}
+                    onClick={() => {
+                      tocarSelecao();
+                      setValor(op.value);
+                    }}
                     className={cn(
                       "overflow-hidden rounded-lg border text-left transition-colors",
                       selected
@@ -668,7 +674,10 @@ function QuizPage() {
                   <button
                     key={op.value}
                     type="button"
-                    onClick={() => setValor(op.value)}
+                    onClick={() => {
+                      tocarSelecao();
+                      setValor(op.value);
+                    }}
                     className={cn(
                       "w-full rounded-md border px-5 py-4 text-left transition-colors",
                       selected

@@ -6,6 +6,7 @@ import { getMinhaAnalise } from "@/lib/quiz.functions";
 import { processarImagem, setFoto } from "@/lib/foto-store";
 import { Button } from "@/components/ui/button";
 import { ImagemQuiz } from "@/components/imagem-quiz";
+import { tocarConclusao } from "@/lib/sounds";
 
 export const Route = createFileRoute("/upload-fotos")({
   head: () => ({
@@ -78,6 +79,7 @@ function UploadFotosPage() {
   function continuar() {
     const a = analiseQuery.data?.analysis;
     if (!a || !imagem) return;
+    tocarConclusao();
     // Guarda a foto só na memória; vai direto para a IA na tela seguinte.
     setFoto({ analysisId: a.id, topo: imagem, criadoEm: Date.now() });
     navigate({ to: "/processamento" });

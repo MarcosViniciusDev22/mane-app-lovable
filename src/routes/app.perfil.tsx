@@ -14,9 +14,11 @@ import {
   LogOut,
   RotateCcw,
   Loader2,
+  Volume2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { garantirNovaJornada } from "@/lib/jornada.functions";
+import { somLigado, setSomLigado } from "@/lib/sounds";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -76,6 +78,7 @@ function PerfilTab() {
   const [userId, setUserId] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [escuro, setEscuro] = useState(false);
+  const [som, setSom] = useState(true);
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -83,6 +86,7 @@ function PerfilTab() {
 
   useEffect(() => {
     setEscuro(document.documentElement.classList.contains("dark"));
+    setSom(somLigado());
     try {
       const a = localStorage.getItem("maneapp:avatar");
       if (a) setAvatar(a);
@@ -112,6 +116,11 @@ function PerfilTab() {
     } catch {
       // ignora
     }
+  }
+
+  function alternarSom(v: boolean) {
+    setSom(v);
+    setSomLigado(v);
   }
 
   async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -230,6 +239,17 @@ function PerfilTab() {
             </span>
           </div>
           <Switch checked={escuro} onCheckedChange={alternarTema} />
+        </div>
+
+        {/* Som do questionário */}
+        <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <Volume2 className="h-5 w-5 text-primary" />
+            <span className="text-sm font-medium text-foreground">
+              Som do questionário
+            </span>
+          </div>
+          <Switch checked={som} onCheckedChange={alternarSom} />
         </div>
 
         {/* Como instalar */}
