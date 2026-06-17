@@ -56,14 +56,7 @@ export function MobileShell() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background">
       <header className="flex items-center justify-between px-6 pt-6 pb-4">
-        <div className="flex items-baseline gap-2">
-          <span className="font-serif text-2xl tracking-tight text-primary">
-            Mane
-          </span>
-          <span className="font-serif text-2xl tracking-tight text-foreground">
-            app
-          </span>
-        </div>
+        <img src="/brand/wordmark.svg" alt="Mane" className="h-10" />
         <span className="h-px w-10 bg-gold/60" aria-hidden />
       </header>
 

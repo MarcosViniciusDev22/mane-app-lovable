@@ -77,7 +77,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: "#8B1A1A" },
+      { name: "theme-color", content: "#6a262d" },
       { title: "Maneapp — Cronograma Capilar Masculino" },
       { name: "description", content: "Cronograma capilar masculino premium. Acompanhe lavagens, hidratação, nutrição e reconstrução." },
       { property: "og:title", content: "Maneapp" },
@@ -93,8 +93,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/icon.svg" },
-      { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: "/icons/icon.svg" },
+      { rel: "icon", type: "image/x-icon", href: "/icons/favicon.ico" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon-180.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

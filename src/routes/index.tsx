@@ -225,7 +225,7 @@ const LANDING_HTML = `
 
 <div class="wrap">
   <nav class="nav">
-    <div class="logo">Cronograma<span> Capilar</span></div>
+    <img src="/brand/wordmark.svg" alt="Mane" class="logo" style="height:44px;width:auto;display:block;" />
     <a href="#preco" class="nav-cta">R$ 19,90</a>
   </nav>
 </div>
@@ -381,7 +381,7 @@ const LANDING_HTML = `
 
 <footer>
   <div class="wrap">
-    <div class="logo">Cronograma<span> Capilar</span></div>
+    <img src="/brand/wordmark.svg" alt="Mane" class="logo" style="height:44px;width:auto;display:block;margin-bottom:14px;" />
     <p>Cronograma capilar masculino personalizado.<br>Pronto na hora · R$ 19,90.</p>
   </div>
 </footer>
