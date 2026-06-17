@@ -128,6 +128,51 @@ CREATE INDEX IF NOT EXISTS idx_schedules_user     ON public.schedules(user_id);
 CREATE INDEX IF NOT EXISTS idx_schedules_analysis ON public.schedules(analysis_id);
 
 -- ---------------------------------------------------------------------
+-- produtos  (catálogo global da IA; não pertence a um usuário)
+-- Lista permitida que a IA usa para recomendar produtos no cronograma.
+-- Editado pelo dono via Supabase Table Editor (sem CRUD no app).
+-- Dados de seed: ver supabase/migrations/20260617120000_produtos_e_regras.sql
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.produtos (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  categoria TEXT NOT NULL,
+  criterio_tecnico TEXT NOT NULL,
+  nome_produto TEXT NOT NULL,
+  descricao_produto TEXT,
+  faixa_preco TEXT NOT NULL
+    CHECK (faixa_preco IN ('custo-beneficio','intermediario','premium')),
+  preco_referencia TEXT,
+  perfil_aplicavel TEXT[] NOT NULL,
+  link_afiliado TEXT,
+  ativo BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_produtos_perfil    ON public.produtos USING gin (perfil_aplicavel);
+CREATE INDEX IF NOT EXISTS idx_produtos_categoria ON public.produtos (categoria);
+GRANT SELECT ON public.produtos TO authenticated;
+GRANT ALL    ON public.produtos TO service_role;
+ALTER TABLE public.produtos ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Authenticated read active produtos" ON public.produtos;
+CREATE POLICY "Authenticated read active produtos"
+  ON public.produtos FOR SELECT TO authenticated USING (ativo = true);
+
+-- ---------------------------------------------------------------------
+-- regras_produto  (ingredientes proibidos / valorizados — regras gerais)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.regras_produto (
+  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+  tipo TEXT NOT NULL CHECK (tipo IN ('proibido','valorizado')),
+  regra TEXT NOT NULL,
+  contexto TEXT
+);
+GRANT SELECT ON public.regras_produto TO authenticated;
+GRANT ALL    ON public.regras_produto TO service_role;
+ALTER TABLE public.regras_produto ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Authenticated read regras_produto" ON public.regras_produto;
+CREATE POLICY "Authenticated read regras_produto"
+  ON public.regras_produto FOR SELECT TO authenticated USING (true);
+
+-- ---------------------------------------------------------------------
 -- Trigger: cria perfil automaticamente quando um usuário faz signup.
 -- SECURITY DEFINER para inserir mesmo com RLS ativo; lê metadados do signup.
 -- ---------------------------------------------------------------------

@@ -40,7 +40,7 @@ src/
     quiz.functions.ts           # getMinhaAnalise, salvarRespostasQuiz
     pagamentos.functions.ts     # criarPagamento (cria preferência MP)
     analise.functions.ts        # analisarCabelo (serverFn que orquestra a IA)
-    gerar-cronograma.server.ts  # gerarConteudoIA (chamada Claude + retry + fallback) [server-only]
+    gerar-cronograma.server.ts  # gerarConteudoIA (Claude + retry + valida produto_id do catálogo) [server-only]
     cronograma.functions.ts     # getMeuCronograma (lê análise + schedule p/ o app)
     foto-store.ts               # Foto em MEMÓRIA (set/get/limpar) + processarImagem (compressão)
     config.server.ts, error-*.ts, lovable-error-reporting.ts, utils.ts
@@ -101,8 +101,10 @@ flowchart TD
   e marca `analyses.pago = true`. Só confirma o pagamento (não roda IA).
 
 ## Banco de dados
-Supabase Postgres, 4 tabelas (`profiles`, `analyses`, `payments`, `schedules`), RLS por usuário,
-trigger de criação de perfil no signup. Detalhes em **DB_SCHEMA.md**.
+Supabase Postgres. 4 tabelas por-usuário (`profiles`, `analyses`, `payments`, `schedules`) com RLS
+por usuário + trigger de criação de perfil no signup; e 2 tabelas de **catálogo global**
+(`produtos`, `regras_produto`, *Fase 2B*) somente-leitura para `authenticated` — a lista permitida
+de produtos que a IA usa. Detalhes em **DB_SCHEMA.md**.
 
 ## Autenticação
 - **Supabase Auth**. Dois caminhos de login:
@@ -118,8 +120,10 @@ trigger de criação de perfil no signup. Detalhes em **DB_SCHEMA.md**.
   `GET /v1/payments/{id}` (webhook valida). `notification_url` e `back_urls` montados a partir de
   `APP_URL`. Token: `MP_ACCESS_TOKEN` (produção `APP_USR-...`).
 - **Anthropic** — `POST /v1/messages`, modelo `claude-opus-4-8`, `max_tokens: 128000` (teto do modelo), system
-  prompt + imagem (base64) + respostas do quiz. Token: `ANTHROPIC_API_KEY`. Sem `output_config`
-  (foi removido — causava 400 sem header beta); resposta parseada como JSON.
+  prompt + imagem (base64) + respostas do quiz + **catálogo de produtos permitidos** (`produtos`
+  ativos + `regras_produto`, injetados na mensagem). A IA referencia produtos por `id`; o servidor
+  valida cada id contra o catálogo e descarta inventados. Token: `ANTHROPIC_API_KEY`. Sem
+  `output_config` (foi removido — causava 400 sem header beta); resposta parseada como JSON.
 
 ## Integrações
 - Supabase (DB/Auth), Mercado Pago (pagamento), Anthropic (IA), Vercel (deploy), WhatsApp

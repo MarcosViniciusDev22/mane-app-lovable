@@ -50,14 +50,28 @@ export const analisarCabelo = createServerFn({ method: "POST" })
       return { ok: true, jaExistia: true };
     }
 
-    // 3. Chama a IA (retry dentro do orçamento, sem fallback) com a foto da memória.
+    // 3. Carrega o catálogo permitido (produtos ativos + regras de ingredientes).
+    //    A IA só pode recomendar produtos desta lista; os ids são validados depois.
+    const [{ data: produtos }, { data: regras }] = await Promise.all([
+      supabase
+        .from("produtos")
+        .select(
+          "id, categoria, criterio_tecnico, nome_produto, descricao_produto, faixa_preco, preco_referencia, perfil_aplicavel, link_afiliado, ativo, created_at",
+        )
+        .eq("ativo", true),
+      supabase.from("regras_produto").select("id, tipo, regra, contexto"),
+    ]);
+
+    // 4. Chama a IA (retry dentro do orçamento, sem fallback) com a foto da memória.
     const { gerarConteudoIA } = await import("@/lib/gerar-cronograma.server");
     const resultado = await gerarConteudoIA(
       analise.respostas_quiz,
       data.fotoTopo,
+      produtos ?? [],
+      regras ?? [],
     );
 
-    // 4. Salva o cronograma. UNIQUE(analysis_id) protege contra duplicidade.
+    // 5. Salva o cronograma. UNIQUE(analysis_id) protege contra duplicidade.
     const { error: errCron } = await supabase.from("schedules").insert({
       user_id: userId,
       analysis_id: data.analysisId,
@@ -65,7 +79,7 @@ export const analisarCabelo = createServerFn({ method: "POST" })
     });
     if (errCron && errCron.code !== "23505") throw errCron;
 
-    // 5. Marca a análise como pronta (com resumo).
+    // 6. Marca a análise como pronta (com resumo).
     await supabase
       .from("analyses")
       .update({

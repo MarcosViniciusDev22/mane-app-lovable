@@ -114,10 +114,48 @@ Criado automaticamente no signup pelo trigger `on_auth_user_created`.
 {
   "nome_cliente": "", "perfil_capilar": "", "diagnostico": "", "objetivo_principal": "",
   "cronograma_semanal": [{ "dia": "", "tarefas": [{ "etapa": "", "detalhe": "" }] }],
-  "produtos_recomendados": [{ "tipo": "", "premium": "", "intermediario": "", "como_usar": "", "link_afiliado": "" }],
+  "categorias": [{
+    "categoria": "", "texto_explicativo": "",
+    "produtos_recomendados": [{
+      "produto_id": "", "categoria": "", "nome_produto": "",
+      "descricao_produto": "", "faixa_preco": "", "preco_referencia": ""
+    }]
+  }],
   "dicas_extras": [], "aviso_queda": "", "expectativa": ""
 }
 ```
+> A IA devolve só `{ produto_id, faixa }` em `produtos_recomendados`; o servidor
+> (`gerar-cronograma.server.ts`) **valida cada `produto_id` contra `produtos`** e
+> **enriquece** o item com nome/descrição/faixa/preço antes de salvar (resolução por id, nunca por nome).
+> **Formato legado** (cronogramas antigos): `produtos_recomendados` no topo, com
+> `{ tipo, premium, intermediario, como_usar, link_afiliado }`. A aba Produtos ainda lê esse formato.
+
+### `public.produtos` — catálogo global da IA (lista permitida) — *Fase 2B*
+Catálogo **global** (não pertence a um usuário). Editado pelo dono via Supabase Table Editor
+(sem CRUD no app). Seed em `migrations/20260617120000_produtos_e_regras.sql` (81 produtos).
+| Coluna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | **PK**, default `gen_random_uuid()` — a IA referencia por este id |
+| `categoria` | text | ex.: `Shampoo`, `Leave-in Leve`, `Máscara de Reconstrução` |
+| `criterio_tecnico` | text | critério obrigatório da categoria (repetido por linha) |
+| `nome_produto` | text | ex.: `Wella Elements` |
+| `descricao_produto` | text | ex.: `Shampoo Renovador` |
+| `faixa_preco` | text | CHECK `('custo-beneficio','intermediario','premium')` |
+| `preco_referencia` | text | ex.: `R$ 40 – R$ 120` |
+| `perfil_aplicavel` | text[] | tags: `fio_fino_ressecado`, `couro_oleoso_anticaida`, `cacheado`, `cabelo_com_quimica` |
+| `link_afiliado` | text | reservado p/ uso futuro (vazio hoje) |
+| `ativo` | boolean | default `true` — RLS só expõe ativos |
+| `created_at` | timestamptz | default `now()` |
+
+**Índices:** `idx_produtos_perfil` (GIN em `perfil_aplicavel`), `idx_produtos_categoria (categoria)`.
+
+### `public.regras_produto` — ingredientes proibidos/valorizados — *Fase 2B*
+| Coluna | Tipo | Notas |
+|---|---|---|
+| `id` | uuid | **PK**, default `gen_random_uuid()` |
+| `tipo` | text | CHECK `('proibido','valorizado')` |
+| `regra` | text | ex.: `Sulfato (SLS, SLES)` |
+| `contexto` | text | onde se aplica; `null` = regra geral |
 
 ## Relacionamentos / chaves
 - `profiles.id` → `auth.users.id` (1–1).
@@ -127,10 +165,14 @@ Criado automaticamente no signup pelo trigger `on_auth_user_created`.
 - Todas as FKs com **ON DELETE CASCADE**.
 
 ## RLS (Row Level Security)
-Habilitado em **todas** as tabelas. Padrão idêntico nas 4: o usuário só acessa as **próprias**
-linhas (`auth.uid() = user_id`, e em `profiles` `auth.uid() = id`), com policies separadas para
-SELECT/INSERT/UPDATE/DELETE no role `authenticated`. `service_role` tem `GRANT ALL` (usado pelo
-servidor via `client.server`, que ignora RLS).
+Habilitado em **todas** as tabelas. Nas 4 tabelas por-usuário (`profiles`, `analyses`, `payments`,
+`schedules`): o usuário só acessa as **próprias** linhas (`auth.uid() = user_id`, e em `profiles`
+`auth.uid() = id`), com policies separadas para SELECT/INSERT/UPDATE/DELETE no role `authenticated`.
+`service_role` tem `GRANT ALL` (usado pelo servidor via `client.server`, que ignora RLS).
+
+As tabelas de **catálogo** (`produtos`, `regras_produto`) são **globais e somente-leitura** para
+`authenticated`: só `GRANT SELECT` + uma policy de SELECT (produtos: `USING (ativo = true)`;
+regras: `USING (true)`). Escrita é feita pelo dono no Supabase Dashboard (service_role / Editor).
 
 ```sql
 -- exemplo (analyses)
@@ -154,7 +196,8 @@ CREATE POLICY "Users view own analyses" ON public.analyses
 - **Pagamento (criarPagamento)** → insere `payments` (`pendente`) com `external_reference = payments.id`.
 - **Webhook aprovado** → `payments.status=aprovado`, `analyses.pago=true` + `status=aguardando_questionario`.
 - **Quiz** → `analyses.respostas_quiz` + `status=quiz_concluido`.
-- **IA (analisarCabelo)** → insere `schedules.conteudo`; `analyses.perfil_capilar/diagnostico/status=pronto`.
+- **IA (analisarCabelo)** → lê o catálogo (`produtos` ativos + `regras_produto`), passa para a IA;
+  insere `schedules.conteudo` (com produtos validados por id); `analyses.perfil_capilar/diagnostico/status=pronto`.
 - **App** → `getMeuCronograma` lê `analyses` (mais recente) + `schedules` associado.
 
 ## Storage

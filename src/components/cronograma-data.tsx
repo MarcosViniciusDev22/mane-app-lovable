@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 // Tipos do JSON gerado pela IA e salvo em schedules.conteudo.
 export type Tarefa = { etapa?: string; detalhe?: string };
 export type DiaSemana = { dia?: string; tarefas?: Tarefa[] };
+// Formato legado (cronogramas gerados antes da Fase 2B). Mantido para não
+// quebrar a exibição de quem já tem cronograma salvo nesse formato.
 export type Produto = {
   tipo?: string;
   premium?: string;
@@ -14,13 +16,29 @@ export type Produto = {
   como_usar?: string;
   link_afiliado?: string;
 };
+// Produto recomendado pela IA, já validado e enriquecido a partir do catálogo
+// (resolvido por produto_id no servidor — ver gerar-cronograma.server.ts).
+export type ProdutoRecomendado = {
+  produto_id?: string;
+  categoria?: string;
+  nome_produto?: string;
+  descricao_produto?: string | null;
+  faixa_preco?: string;
+  preco_referencia?: string | null;
+};
+export type CategoriaProdutos = {
+  categoria?: string;
+  texto_explicativo?: string;
+  produtos_recomendados?: ProdutoRecomendado[];
+};
 export type Conteudo = {
   nome_cliente?: string;
   perfil_capilar?: string;
   diagnostico?: string;
   objetivo_principal?: string;
   cronograma_semanal?: DiaSemana[];
-  produtos_recomendados?: Produto[];
+  categorias?: CategoriaProdutos[];
+  produtos_recomendados?: Produto[]; // legado
   dicas_extras?: string[];
   aviso_queda?: string;
   expectativa?: string;

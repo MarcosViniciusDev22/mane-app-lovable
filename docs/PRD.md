@@ -42,6 +42,9 @@ em PT-BR, pagamento via Mercado Pago, Pix/cartão).
 - Upload de **1 foto** (topo da cabeça), mantida **só na memória do navegador**.
 - Geração do cronograma por **IA (Claude/Anthropic)** com **retry dentro do orçamento da função**
   (sem fallback estático — se a IA falhar, o cliente vê erro e pode tentar de novo).
+- **Recomendação de produtos por catálogo curado** (*Fase 2B*): a IA só recomenda produtos de uma
+  **lista permitida** (tabela `produtos`, editada pelo dono no Supabase), referenciando por `id`;
+  o servidor valida os ids. A aba Produtos mostra nome/descrição/faixa de preço (sem link de compra ainda).
 - App PWA instalável: abas **Hoje**, **Cronograma**, **Produtos**, **Perfil**.
 - Tema claro/escuro; perfil com avatar local, edição de nome e logout.
 

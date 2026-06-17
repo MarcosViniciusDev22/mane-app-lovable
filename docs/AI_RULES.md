@@ -46,6 +46,17 @@
 - Diagnóstico rápido de falha: veja os logs `[analise]` no Vercel (latência, erro da API, nº de
   tentativas). `analyses.status` fica em `quiz_concluido` quando a geração falha (não vira `pronto`).
 
+### Catálogo de produtos (Fase 2B)
+- A IA **só pode recomendar produtos da lista permitida** (tabelas `produtos` + `regras_produto`).
+  `analisarCabelo` carrega os `produtos` ativos + regras e passa para `gerarConteudoIA`, que injeta
+  no prompt. A IA referencia por `produto_id`; o servidor **valida cada id** contra o catálogo
+  enviado (descarta inventados, sem quebrar o cronograma) e **enriquece** com nome/descrição/faixa/preço.
+- O catálogo é **global e somente-leitura** (RLS de SELECT p/ `authenticated`). Edição é manual do
+  dono no Supabase Table Editor — **não** crie tela de CRUD no app. Sem mapeamento quiz→perfil no
+  código: manda-se a lista inteira e a IA escolhe (perfis podem se combinar).
+- Não dependa de `link_afiliado` (vazio nesta fase). A aba Produtos mostra nome/descrição/faixa,
+  **sem botão de compra**. Logs: `[analise] ... produtos válidos: N, descartados: M`.
+
 ### Fotos
 - A foto fica **só na memória** (`foto-store.ts`) — **nunca** persista em banco/Storage.
   Não reintroduza bucket/tabela de fotos sem decisão explícita do dono.

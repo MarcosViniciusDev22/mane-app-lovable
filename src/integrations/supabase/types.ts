@@ -88,6 +88,69 @@ export type Database = {
           },
         ]
       }
+      produtos: {
+        Row: {
+          ativo: boolean
+          categoria: string
+          created_at: string
+          criterio_tecnico: string
+          descricao_produto: string | null
+          faixa_preco: string
+          id: string
+          link_afiliado: string | null
+          nome_produto: string
+          perfil_aplicavel: string[]
+          preco_referencia: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          categoria: string
+          created_at?: string
+          criterio_tecnico: string
+          descricao_produto?: string | null
+          faixa_preco: string
+          id?: string
+          link_afiliado?: string | null
+          nome_produto: string
+          perfil_aplicavel: string[]
+          preco_referencia?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          categoria?: string
+          created_at?: string
+          criterio_tecnico?: string
+          descricao_produto?: string | null
+          faixa_preco?: string
+          id?: string
+          link_afiliado?: string | null
+          nome_produto?: string
+          perfil_aplicavel?: string[]
+          preco_referencia?: string | null
+        }
+        Relationships: []
+      }
+      regras_produto: {
+        Row: {
+          contexto: string | null
+          id: string
+          regra: string
+          tipo: string
+        }
+        Insert: {
+          contexto?: string | null
+          id?: string
+          regra: string
+          tipo: string
+        }
+        Update: {
+          contexto?: string | null
+          id?: string
+          regra?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
