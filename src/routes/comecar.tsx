@@ -169,7 +169,7 @@ function ComecarPage() {
           </button>
 
           <p className="text-xs text-muted-foreground text-center pt-2">
-            Pagamento único de R$ 19,90, via Pix ou cartão. Acesso na hora.
+            Pagamento único de R$ 29,90, via Pix ou cartão. Acesso na hora.
           </p>
         </form>
 

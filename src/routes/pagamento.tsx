@@ -25,7 +25,7 @@ export const Route = createFileRoute("/pagamento")({
       {
         name: "description",
         content:
-          "Seu diagnóstico está pronto. Desbloqueie o cronograma completo por R$ 19,90.",
+          "Seu diagnóstico está pronto. Desbloqueie o cronograma completo por R$ 29,90.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -128,7 +128,7 @@ function PagamentoPage() {
         <div className="mb-6 flex items-end justify-center gap-1">
           <span className="text-sm text-muted-foreground self-center">R$</span>
           <span className="font-serif text-5xl text-primary leading-none">
-            19,90
+            29,90
           </span>
           <span className="text-xs text-muted-foreground mb-1">uma vez só</span>
         </div>
@@ -153,7 +153,7 @@ function PagamentoPage() {
           ) : (
             <>
               <Lock className="h-4 w-4" />
-              Pagar e começar — R$ 19,90
+              Pagar e começar — R$ 29,90
             </>
           )}
         </button>

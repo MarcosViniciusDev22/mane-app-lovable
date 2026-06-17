@@ -8,13 +8,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Descubra como cuidar do seu cabelo do jeito certo. Responda o diagnóstico, mande 1 foto e receba um cronograma capilar feito pro seu tipo. R$ 19,90, pronto na hora.",
+          "Descubra como cuidar do seu cabelo do jeito certo. Responda o diagnóstico, mande 1 foto e receba um cronograma capilar feito pro seu tipo. R$ 29,90, pronto na hora.",
       },
       { property: "og:title", content: "Maneapp — Cronograma Capilar Masculino" },
       {
         property: "og:description",
         content:
-          "Cronograma capilar masculino personalizado. Pronto na hora por R$ 19,90.",
+          "Cronograma capilar masculino personalizado. Pronto na hora por R$ 29,90.",
       },
     ],
     links: [
@@ -226,7 +226,7 @@ const LANDING_HTML = `
 <div class="wrap">
   <nav class="nav">
     <img src="/brand/wordmark.svg" alt="Mane" class="logo" style="height:44px;width:auto;display:block;" />
-    <a href="#preco" class="nav-cta">R$ 19,90</a>
+    <a href="#preco" class="nav-cta">R$ 29,90</a>
   </nav>
 </div>
 
@@ -237,7 +237,7 @@ const LANDING_HTML = `
   <p class="sub" data-reveal>Oleoso de tarde, caindo mais do que devia, ressecado, sem forma — e ninguém nunca te explicou o que fazer. <b>A gente explica.</b> Responde umas perguntas, manda 1 foto, e recebe um cronograma feito pro SEU cabelo.</p>
   <div class="cta-wrap" data-reveal>
     <a href="/comecar" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
-    <div class="cta-support"><span>Pronto na hora</span><span>Feito pro seu tipo</span><span>R$ 19,90</span></div>
+    <div class="cta-support"><span>Pronto na hora</span><span>Feito pro seu tipo</span><span>R$ 29,90</span></div>
   </div>
 </header>
 
@@ -338,7 +338,7 @@ const LANDING_HTML = `
   <div class="price-box" data-reveal>
     <span class="corners"></span>
     <p class="anchor">Uma consulta com profissional sai de <s>R$ 150</s> pra cima. O seu cronograma sai por:</p>
-    <div class="price-num"><small>R$</small> 19,90</div>
+    <div class="price-num"><small>R$</small> 29,90</div>
     <p class="once">Uma vez só · Sem assinatura · Acesso na hora</p>
     <a href="/comecar" data-cta class="btn">Quero meu cronograma agora <span class="arr">→</span></a>
     <div class="cta-support"><span>Pix ou cartão</span><span>Pagamento seguro</span></div>
@@ -375,14 +375,14 @@ const LANDING_HTML = `
   <p data-reveal>A única diferença é parar de tentar no escuro e seguir um caminho que funciona. Custa menos que um lanche e fica com você pra sempre.</p>
   <div class="cta-wrap" data-reveal style="margin-top:8px">
     <a href="/comecar" data-cta class="btn">Quero meu cronograma <span class="arr">→</span></a>
-    <div class="cta-support"><span>Pronto na hora</span><span>R$ 19,90</span><span>Garantia de 7 dias</span></div>
+    <div class="cta-support"><span>Pronto na hora</span><span>R$ 29,90</span><span>Garantia de 7 dias</span></div>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <img src="/brand/wordmark.svg" alt="Mane" class="logo" style="height:44px;width:auto;display:block;margin-bottom:14px;" />
-    <p>Cronograma capilar masculino personalizado.<br>Pronto na hora · R$ 19,90.</p>
+    <p>Cronograma capilar masculino personalizado.<br>Pronto na hora · R$ 29,90.</p>
   </div>
 </footer>
 `;

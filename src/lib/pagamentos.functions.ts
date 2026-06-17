@@ -3,7 +3,7 @@ import { getRequestHost, getRequestHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Valor fixo do cronograma. Definido no servidor para impedir manipulação pelo cliente.
-const VALOR_CRONOGRAMA = 19.9;
+const VALOR_CRONOGRAMA = 29.9;
 
 function getBaseUrl() {
   // URL pública do app, definida em UMA variável (APP_URL) — assim trocar de
