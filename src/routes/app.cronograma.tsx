@@ -53,6 +53,19 @@ function CronogramaTab() {
         </Card>
       )}
 
+      {conteudo.solucao && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-serif text-lg text-primary">Solução</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+              {conteudo.solucao}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 font-serif text-lg text-primary">

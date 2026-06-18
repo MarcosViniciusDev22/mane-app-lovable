@@ -35,6 +35,7 @@ export type Conteudo = {
   nome_cliente?: string;
   perfil_capilar?: string;
   diagnostico?: string;
+  solucao?: string;
   objetivo_principal?: string;
   cronograma_semanal?: DiaSemana[];
   categorias?: CategoriaProdutos[];

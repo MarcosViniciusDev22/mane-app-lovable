@@ -36,11 +36,16 @@ REGRAS PARA RECOMENDAÇÃO DE PRODUTOS (OBRIGATÓRIAS):
 5. Se nenhum produto da lista atender ao perfil específico do cliente, recomende a opção mais próxima disponível e seja transparente sobre isso no texto.
 6. Referencie cada produto recomendado pelo campo "id" EXATO da lista — nunca pelo nome. O texto explicativo (linguagem natural para o cliente) é separado da referência estruturada do produto.
 
+CAMPOS "diagnostico" E "solucao" (são diferentes e complementares):
+- "diagnostico": o que está acontecendo com o cabelo/couro hoje e por quê (a leitura do problema).
+- "solucao": o que vamos FAZER para resolver — a estratégia em linguagem de homem pra homem, ligando o diagnóstico ao cronograma. Explique o caminho (ex.: "vamos espaçar as lavagens pra controlar a oleosidade, reforçar hidratação 1x na semana e tratar as pontas..."), o porquê de cada frente e o que esperar na adaptação. Não liste os dias aqui (isso é o cronograma); é o raciocínio da solução.
+
 Responda APENAS com JSON válido, sem texto antes ou depois, nesta estrutura:
 {
   "nome_cliente": "",
   "perfil_capilar": "",
   "diagnostico": "",
+  "solucao": "",
   "objetivo_principal": "",
   "cronograma_semanal": [{"dia":"","tarefas":[{"etapa":"","detalhe":""}]}],
   "categorias": [
@@ -103,9 +108,14 @@ async function chamarClaude(
   const topo = extrairBase64(fotoTopo);
 
   const body = {
-    model: "claude-opus-4-8",
-    // Teto máximo do modelo: o JSON do cronograma nunca trunca por falta de tokens.
-    max_tokens: 128000,
+    // Sonnet 4.6: bem mais rápido que o Opus, cabe folgado no orçamento de 55s
+    // (o Opus às vezes estourava o tempo em perfis mais longos) e dá conta da
+    // tarefa estruturada com visão.
+    model: "claude-sonnet-4-6",
+    // Folga de sobra para o JSON do cronograma. NÃO usar o teto do modelo aqui:
+    // além de desnecessário, max_tokens acima do limite do Sonnet (64k) faz a
+    // API recusar com 400.
+    max_tokens: 16000,
     system: SISTEMA,
     messages: [
       {

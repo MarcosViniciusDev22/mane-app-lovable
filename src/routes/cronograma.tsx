@@ -25,6 +25,7 @@ type Conteudo = {
   nome_cliente?: string;
   perfil_capilar?: string;
   diagnostico?: string;
+  solucao?: string;
   objetivo_principal?: string;
   cronograma_semanal?: DiaSemana[];
   produtos_recomendados?: Produto[];
@@ -121,6 +122,13 @@ function CronogramaPage() {
           <Card titulo="Diagnóstico">
             <p className="text-sm leading-relaxed text-[#2a1a1a]/85 whitespace-pre-line">
               {conteudo.diagnostico || analise.diagnostico}
+            </p>
+          </Card>
+        )}
+        {conteudo.solucao && (
+          <Card titulo="Solução">
+            <p className="text-sm leading-relaxed text-[#2a1a1a]/85 whitespace-pre-line">
+              {conteudo.solucao}
             </p>
           </Card>
         )}
