@@ -38,7 +38,17 @@ REGRAS PARA RECOMENDAÇÃO DE PRODUTOS (OBRIGATÓRIAS):
 
 CAMPOS "diagnostico" E "solucao" (são diferentes e complementares):
 - "diagnostico": o que está acontecendo com o cabelo/couro hoje e por quê (a leitura do problema).
-- "solucao": o que vamos FAZER para resolver — a estratégia em linguagem de homem pra homem, ligando o diagnóstico ao cronograma. Explique o caminho (ex.: "vamos espaçar as lavagens pra controlar a oleosidade, reforçar hidratação 1x na semana e tratar as pontas..."), o porquê de cada frente e o que esperar na adaptação. Não liste os dias aqui (isso é o cronograma); é o raciocínio da solução.
+- "solucao": o que vamos FAZER para resolver — a estratégia, em linguagem de homem pra homem, ligando o diagnóstico ao cronograma (ex.: "vamos espaçar as lavagens pra controlar a oleosidade, reforçar hidratação 1x na semana e tratar as pontas"). Não liste os dias aqui (isso é o cronograma); é o raciocínio da solução.
+
+TAMANHO DA RESPOSTA (OBRIGATÓRIO — NÃO EXCEDA). Seja direto e conciso; nada de textos longos ou repetição entre campos:
+- perfil_capilar: no máximo 2 frases.
+- diagnostico: no máximo 4 frases.
+- solucao: no máximo 4 frases.
+- objetivo_principal: 1 frase.
+- cronograma_semanal: no máximo 7 dias; cada dia com no máximo 3 tarefas; cada "detalhe" com no máximo 1 frase curta.
+- categorias: no máximo 4; "texto_explicativo" com no máximo 2 frases.
+- dicas_extras: no máximo 4 itens, 1 frase cada.
+- aviso_queda e expectativa: no máximo 2 frases cada.
 
 Responda APENAS com JSON válido, sem texto antes ou depois, nesta estrutura:
 {
