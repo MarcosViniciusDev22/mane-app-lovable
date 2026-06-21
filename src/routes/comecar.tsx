@@ -83,14 +83,6 @@ function ComecarPage() {
   return (
     <main className="min-h-screen bg-background text-foreground flex items-start justify-center px-5 py-10">
       <div className="w-full max-w-md">
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/" })}
-          className="text-sm text-muted-foreground hover:text-foreground mb-6"
-        >
-          ← Voltar
-        </button>
-
         <h1 className="font-serif text-3xl text-primary mb-2">
           Crie sua conta
         </h1>
