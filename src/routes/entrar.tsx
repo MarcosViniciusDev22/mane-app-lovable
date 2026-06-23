@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { supabase } from "@/integrations/supabase/client";
 import { getMinhaAnalise } from "@/lib/quiz.functions";
+import { verificarAdmin } from "@/lib/admin.functions";
 
 const searchSchema = z.object({
   // Vem de /redefinir-senha após o usuário trocar a senha com sucesso.
@@ -37,6 +38,7 @@ function EntrarPage() {
   const queryClient = useQueryClient();
   const search = useSearch({ from: "/entrar" });
   const fetchAnalise = useServerFn(getMinhaAnalise);
+  const checarAdmin = useServerFn(verificarAdmin);
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -57,6 +59,17 @@ function EntrarPage() {
 
       queryClient.removeQueries({ queryKey: ["minha-analise"] });
       queryClient.removeQueries({ queryKey: ["meu-cronograma"] });
+
+      // Admin vai direto para o painel; o mesmo /login serve os dois papéis.
+      try {
+        const { isAdmin } = await checarAdmin();
+        if (isAdmin) {
+          navigate({ to: "/admin" as never });
+          return;
+        }
+      } catch {
+        // Se a checagem falhar, segue o roteamento normal de cliente.
+      }
 
       // Roteamento pós-login: leva o cliente para onde ele parou no funil.
       try {

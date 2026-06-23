@@ -47,6 +47,30 @@ export type Database = {
         }
         Relationships: []
       }
+      evolution_photos: {
+        Row: {
+          angulo: string | null
+          created_at: string
+          id: string
+          storage_path: string
+          user_id: string
+        }
+        Insert: {
+          angulo?: string | null
+          created_at?: string
+          id?: string
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          angulo?: string | null
+          created_at?: string
+          id?: string
+          storage_path?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           analysis_id: string
@@ -156,21 +180,27 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          last_seen_at: string | null
           nome: string | null
+          role: string
           whatsapp: string | null
         }
         Insert: {
           created_at?: string
           email?: string | null
           id: string
+          last_seen_at?: string | null
           nome?: string | null
+          role?: string
           whatsapp?: string | null
         }
         Update: {
           created_at?: string
           email?: string | null
           id?: string
+          last_seen_at?: string | null
           nome?: string | null
+          role?: string
           whatsapp?: string | null
         }
         Relationships: []

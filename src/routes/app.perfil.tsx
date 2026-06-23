@@ -2,24 +2,24 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import {
-  Camera,
-  Pencil,
-  Moon,
-  Download,
-  MessageCircle,
-  ChevronRight,
-  Share,
-  Plus,
-  LogOut,
-  RotateCcw,
-  Loader2,
-  Volume2,
-} from "lucide-react";
+  IconEdit,
+  IconShieldLock,
+  IconTrendingUp,
+  IconDeviceMobileDown,
+  IconBrandWhatsapp,
+  IconRotateClockwise,
+  IconLogout,
+  IconVolume,
+  IconCamera,
+  IconShare2,
+  IconPlus,
+  IconChevronRight,
+} from "@tabler/icons-react";
 import { supabase } from "@/integrations/supabase/client";
 import { garantirNovaJornada } from "@/lib/jornada.functions";
 import { somLigado, setSomLigado } from "@/lib/sounds";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { EvolucaoSheet } from "@/components/EvolucaoSheet";
 
 export const Route = createFileRoute("/app/perfil")({
   head: () => ({ meta: [{ title: "Perfil — Maneapp" }] }),
@@ -73,11 +74,11 @@ function PerfilTab() {
   const novaJornada = useServerFn(garantirNovaJornada);
   const [refazendo, setRefazendo] = useState(false);
   const [confirmarRefazer, setConfirmarRefazer] = useState(false);
+  const [evolucao, setEvolucao] = useState(false);
   const [nome, setNome] = useState("Usuário");
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<string | null>(null);
-  const [escuro, setEscuro] = useState(false);
   const [som, setSom] = useState(true);
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState("");
@@ -85,7 +86,6 @@ function PerfilTab() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setEscuro(document.documentElement.classList.contains("dark"));
     setSom(somLigado());
     try {
       const a = localStorage.getItem("maneapp:avatar");
@@ -107,16 +107,6 @@ function PerfilTab() {
       setEmail(p?.email ?? u.email ?? "");
     })();
   }, []);
-
-  function alternarTema(v: boolean) {
-    setEscuro(v);
-    document.documentElement.classList.toggle("dark", v);
-    try {
-      localStorage.setItem("maneapp:tema", v ? "escuro" : "claro");
-    } catch {
-      // ignora
-    }
-  }
 
   function alternarSom(v: boolean) {
     setSom(v);
@@ -181,37 +171,56 @@ function PerfilTab() {
       .join("") || "U";
 
   return (
-    <div className="space-y-7 pt-2">
-      <p className="text-xs uppercase tracking-[0.22em] text-gold">Perfil</p>
+    <div style={{ paddingTop: "4px" }}>
+      <p style={eyebrow}>Perfil</p>
+      <h1 style={titulo}>Sua conta.</h1>
 
       {/* Avatar + nome */}
-      <div className="flex flex-col items-center">
-        <div className="relative">
-          <Avatar className="h-24 w-24 border border-border">
-            {avatar && <AvatarImage src={avatar} alt={nome} />}
-            <AvatarFallback className="bg-muted text-2xl font-semibold text-foreground">
-              {iniciais}
-            </AvatarFallback>
-          </Avatar>
+      <div style={{ textAlign: "center", marginTop: "10px" }}>
+        <div style={{ position: "relative", display: "inline-block" }}>
+          <div style={avatarBox}>
+            {avatar ? (
+              <img
+                src={avatar}
+                alt={nome}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                }}
+              />
+            ) : (
+              iniciais
+            )}
+          </div>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="absolute -bottom-1 -right-1 rounded-full bg-primary p-2 text-primary-foreground shadow-md"
             aria-label="Alterar foto"
+            style={avatarCam}
           >
-            <Camera className="h-4 w-4" />
+            <IconCamera size={13} stroke={1.8} />
           </button>
           <input
             ref={fileRef}
             type="file"
             accept="image/*"
-            className="hidden"
+            style={{ display: "none" }}
             onChange={escolherFoto}
           />
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
-          <span className="font-serif text-2xl text-foreground">{nome}</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "7px",
+            marginTop: "10px",
+          }}
+        >
+          <span style={nomeStyle}>{nome}</span>
           <button
             type="button"
             onClick={() => {
@@ -219,89 +228,25 @@ function PerfilTab() {
               setEditando(true);
             }}
             aria-label="Editar nome"
+            style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}
           >
-            <Pencil className="h-4 w-4 text-muted-foreground" />
+            <IconEdit size={15} stroke={1.6} style={{ color: "var(--mane-texto-ter)" }} />
           </button>
         </div>
-        {email && (
-          <span className="mt-1 text-sm text-muted-foreground">{email}</span>
-        )}
+        <p style={subConta}>{email || "Protocolo ativo"}</p>
       </div>
 
-      {/* Opções */}
-      <div className="space-y-2">
-        {/* Tema */}
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <Moon className="h-5 w-5 text-primary" />
-            <span className="text-sm font-medium text-foreground">
-              Tema escuro
-            </span>
-          </div>
-          <Switch checked={escuro} onCheckedChange={alternarTema} />
-        </div>
-
-        {/* Som do questionário */}
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <Volume2 className="h-5 w-5 text-primary" />
-            <span className="text-sm font-medium text-foreground">
-              Som do questionário
-            </span>
-          </div>
-          <Switch checked={som} onCheckedChange={alternarSom} />
-        </div>
-
-        {/* Como instalar */}
-        <Dialog>
-          <DialogTrigger asChild>
-            <button type="button" className="w-full">
-              <Linha icon={Download} label="Como instalar o app" />
-            </button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Instalar o Maneapp</DialogTitle>
-              <DialogDescription>
-                Adicione à tela inicial para abrir como um app, sem o navegador.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 text-sm text-foreground">
-              <div>
-                <p className="font-semibold">iPhone (Safari)</p>
-                <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
-                  Toque em <Share className="inline h-4 w-4" /> Compartilhar →
-                  "Adicionar à Tela de Início".
-                </p>
-              </div>
-              <div>
-                <p className="font-semibold">Android (Chrome)</p>
-                <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
-                  Toque no menu ⋮ → <Plus className="inline h-4 w-4" />{" "}
-                  "Instalar app" (ou "Adicionar à tela inicial").
-                </p>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Contato */}
-        <a
-          href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
-            "Olá! Vim pelo Maneapp.",
-          )}`}
-          target="_blank"
-          rel="noreferrer"
-          className="block"
-        >
-          <Linha icon={MessageCircle} label="Falar no WhatsApp" />
-        </a>
-
+      {/* Rows */}
+      <div style={rowsCard}>
         {/* Refazer cronograma */}
         <Dialog open={confirmarRefazer} onOpenChange={setConfirmarRefazer}>
           <DialogTrigger asChild>
-            <button type="button" className="w-full">
-              <Linha icon={RotateCcw} label="Refazer meu cronograma" />
+            <button type="button" style={rowBtn}>
+              <Row
+                Icon={IconRotateClockwise}
+                titulo="Refazer meu cronograma"
+                sub="Atualizar seu perfil capilar"
+              />
             </button>
           </DialogTrigger>
           <DialogContent>
@@ -328,15 +273,106 @@ function PerfilTab() {
           </DialogContent>
         </Dialog>
 
-        {/* Sair da conta */}
-        <button type="button" onClick={sair} className="w-full">
-          <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5 transition-colors active:bg-muted/60">
-            <div className="flex items-center gap-3">
-              <LogOut className="h-5 w-5 text-primary" />
-              <span className="text-sm font-medium text-foreground">Sair</span>
+        {/* Minha evolução */}
+        <button type="button" style={rowBtn} onClick={() => setEvolucao(true)}>
+          <Row
+            Icon={IconTrendingUp}
+            titulo="Minha evolução"
+            sub="Ver sua linha do tempo"
+          />
+        </button>
+
+        {/* Privacidade */}
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button" style={rowBtn}>
+              <Row
+                Icon={IconShieldLock}
+                titulo="Privacidade e dados"
+                sub="LGPD · fotos excluídas após análise"
+              />
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Privacidade e dados</DialogTitle>
+              <DialogDescription>
+                Suas fotos são usadas apenas para gerar sua análise e são
+                excluídas logo em seguida — não ficam armazenadas. Seus dados
+                seguem a LGPD.
+              </DialogDescription>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+
+        {/* Som */}
+        <div style={{ ...row, cursor: "default" }}>
+          <span style={rowIcon}>
+            <IconVolume size={17} stroke={1.6} />
+          </span>
+          <span style={{ flex: 1 }}>
+            <span style={rowTitulo}>Som do questionário</span>
+            <span style={rowSub}>Efeitos sonoros ao responder</span>
+          </span>
+          <Switch checked={som} onCheckedChange={alternarSom} />
+        </div>
+
+        {/* Como instalar */}
+        <Dialog>
+          <DialogTrigger asChild>
+            <button type="button" style={rowBtn}>
+              <Row
+                Icon={IconDeviceMobileDown}
+                titulo="Como instalar o app"
+                sub="Adicione à tela inicial"
+              />
+            </button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Instalar o Maneapp</DialogTitle>
+              <DialogDescription>
+                Adicione à tela inicial para abrir como um app, sem o navegador.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 text-sm text-foreground">
+              <div>
+                <p className="font-semibold">iPhone (Safari)</p>
+                <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
+                  Toque em <IconShare2 className="inline h-4 w-4" /> Compartilhar →
+                  "Adicionar à Tela de Início".
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold">Android (Chrome)</p>
+                <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
+                  Toque no menu ⋮ → <IconPlus className="inline h-4 w-4" />{" "}
+                  "Instalar app" (ou "Adicionar à tela inicial").
+                </p>
+              </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-          </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Suporte */}
+        <a
+          href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(
+            "Olá! Vim pelo Maneapp.",
+          )}`}
+          target="_blank"
+          rel="noreferrer"
+          style={rowBtn}
+        >
+          <Row
+            Icon={IconBrandWhatsapp}
+            titulo="Suporte"
+            sub="Fale com a gente"
+          />
+        </a>
+
+        {/* Sair */}
+        <button type="button" onClick={sair} style={rowBtn}>
+          <Row Icon={IconLogout} titulo="Sair" sub="Encerrar a sessão" ultimo />
         </button>
       </div>
 
@@ -354,33 +390,147 @@ function PerfilTab() {
             autoFocus
           />
           <DialogFooter>
-            <Button
-              onClick={salvarNome}
-              disabled={salvando || !rascunho.trim()}
-            >
+            <Button onClick={salvarNome} disabled={salvando || !rascunho.trim()}>
               {salvando ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Sheet "Sua linha do tempo" */}
+      <EvolucaoSheet open={evolucao} onClose={() => setEvolucao(false)} />
     </div>
   );
 }
 
-function Linha({
-  icon: Icon,
-  label,
+function Row({
+  Icon,
+  titulo,
+  sub,
+  ultimo,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
+  Icon: React.ComponentType<{ size?: number; stroke?: number }>;
+  titulo: string;
+  sub: string;
+  ultimo?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3.5 transition-colors active:bg-muted/60">
-      <div className="flex items-center gap-3">
-        <Icon className="h-5 w-5 text-primary" />
-        <span className="text-sm font-medium text-foreground">{label}</span>
-      </div>
-      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+    <div style={{ ...row, borderBottom: ultimo ? "none" : row.borderBottom }}>
+      <span style={rowIcon}>
+        <Icon size={17} stroke={1.6} />
+      </span>
+      <span style={{ flex: 1, textAlign: "left" }}>
+        <span style={rowTitulo}>{titulo}</span>
+        <span style={rowSub}>{sub}</span>
+      </span>
+      <IconChevronRight
+        size={17}
+        stroke={1.6}
+        style={{ color: "var(--mane-texto-ter)", flexShrink: 0 }}
+      />
     </div>
   );
 }
+
+const eyebrow: React.CSSProperties = {
+  fontSize: "10px",
+  fontWeight: 600,
+  letterSpacing: ".14em",
+  color: "var(--mane-dourado)",
+  textTransform: "uppercase",
+  marginBottom: "3px",
+};
+const titulo: React.CSSProperties = {
+  fontFamily: "var(--mane-font-display)",
+  fontSize: "30px",
+  fontWeight: 700,
+  color: "var(--mane-bege)",
+  lineHeight: 1.1,
+};
+const avatarBox: React.CSSProperties = {
+  width: "60px",
+  height: "60px",
+  borderRadius: "50%",
+  background: "var(--mane-glass)",
+  border: "2px solid var(--mane-glass-border)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontFamily: "var(--mane-font-display)",
+  fontSize: "22px",
+  fontWeight: 700,
+  color: "var(--mane-dourado)",
+  margin: "4px auto 0",
+};
+const avatarCam: React.CSSProperties = {
+  position: "absolute",
+  bottom: "-2px",
+  right: "-2px",
+  width: "24px",
+  height: "24px",
+  borderRadius: "50%",
+  background: "var(--mane-verde)",
+  border: "2px solid var(--mane-preto-card)",
+  color: "var(--mane-bege)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+};
+const nomeStyle: React.CSSProperties = {
+  fontFamily: "var(--mane-font-display)",
+  fontSize: "20px",
+  fontWeight: 700,
+  color: "var(--mane-bege)",
+};
+const subConta: React.CSSProperties = {
+  fontSize: "11px",
+  color: "var(--mane-texto-ter)",
+  marginTop: "2px",
+  marginBottom: "20px",
+};
+const rowsCard: React.CSSProperties = {
+  background: "var(--mane-glass)",
+  border: "1px solid var(--mane-glass-border)",
+  borderRadius: "var(--mane-radius-card)",
+  overflow: "hidden",
+};
+const rowBtn: React.CSSProperties = {
+  display: "block",
+  width: "100%",
+  background: "none",
+  border: "none",
+  padding: 0,
+  cursor: "pointer",
+};
+const row: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
+  padding: "12px 16px",
+  borderBottom: "1px solid rgba(255,255,255,0.05)",
+};
+const rowIcon: React.CSSProperties = {
+  width: "32px",
+  height: "32px",
+  borderRadius: "10px",
+  background: "var(--mane-glass)",
+  border: "1px solid var(--mane-glass-border)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  color: "var(--mane-dourado)",
+  flexShrink: 0,
+};
+const rowTitulo: React.CSSProperties = {
+  display: "block",
+  fontSize: "13px",
+  fontWeight: 500,
+  color: "var(--mane-texto)",
+};
+const rowSub: React.CSSProperties = {
+  display: "block",
+  fontSize: "10px",
+  color: "var(--mane-texto-ter)",
+  marginTop: "1px",
+};
